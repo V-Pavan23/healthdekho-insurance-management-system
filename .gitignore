@@ -1,0 +1,31 @@
+# Environment variables and sensitive configuration
+.env
+.env.*
+!.env.example
+
+# Private Spring Boot configuration
+**/application-local.properties
+
+# Backend generated build files
+backend/target/
+
+# Frontend dependencies and generated build files
+frontend/node_modules/
+frontend/dist/
+
+# IDE-generated files
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/
+
+# Temporary files and backups
+*.bak
+*.tmp
+*.log
+
+# Operating system-generated files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 64 64">
+
+    <!-- Brand background -->
+    <rect width="64"
+          height="64"
+          rx="14"
+          fill="#0B213B"/>
+
+    <!-- Insurance protection shield -->
+    <path d="M32 10 L49 17 V31
+             C49 42 41 50 32 55
+             C23 50 15 42 15 31
+             V17 Z"
+          fill="none"
+          stroke="#2DD4BF"
+          stroke-width="3.5"
+          stroke-linejoin="round"/>
+
+    <!-- Healthcare symbol -->
+    <path d="M32 23 V40 M23.5 31.5 H40.5"
+          fill="none"
+          stroke="#FFFFFF"
+          stroke-width="4.5"
+          stroke-linecap="round"/>
+
+</svg>

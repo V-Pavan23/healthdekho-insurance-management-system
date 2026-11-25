@@ -1,0 +1,10 @@
+{
+    "requestId": "22222222-2222-4222-8222-222222222222",
+    "lines": [
+        {
+            "installmentId": 242,
+            "amount": 15000.00
+        }
+    ],
+    "paymentMethod": "UPI"
+}

@@ -1,0 +1,23 @@
+{
+  "name": "healthdekho",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "axios": "^1.8.0",
+    "lucide-react": "^1.80.0",
+    "motion": "^14.14.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.18.7",
+    "recharts": "^3.11.1",
+    "sonner": "^2.0.8",
+    "tailwindcss": "^4.3.5",
+    "vite": "^6.0.0"
+  }
+}

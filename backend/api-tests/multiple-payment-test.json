@@ -1,0 +1,14 @@
+{
+    "requestId": "44444444-4444-4444-8444-444444444444",
+    "lines": [
+        {
+            "installmentId": 243,
+            "amount": 7500.00
+        },
+        {
+            "installmentId": 244,
+            "amount": 2500.00
+        }
+    ],
+    "paymentMethod": "CARD"
+}
