@@ -1,6 +1,11 @@
 import {
     Menu,
     ChevronRight,
+    LayoutDashboard,
+    Sparkles,
+    FilePlus,
+    Wallet,
+    Search,
 } from "lucide-react";
 
 import { useLocation } from "react-router-dom";
@@ -8,123 +13,277 @@ import { useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getInitials } from "../utils/formatters";
 
-// Page titles corresponding to application routes
-const PAGE_TITLES = Object.freeze({
-    "/dashboard": "Dashboard",
-    "/recommendations": "AI Recommendations",
-    "/registration": "Policy Registration",
-    "/payments": "Premium Payments",
-    "/search": "Policy Search",
+
+/* =========================================================
+   APPLICATION PAGE CONFIGURATION
+   Corresponding to functional requirements FR1–FR5
+   ========================================================= */
+
+const PAGE_DETAILS = Object.freeze({
+    "/dashboard": {
+        title: "Dashboard",
+        icon: LayoutDashboard,
+    },
+
+    "/recommendations": {
+        title: "AI Recommendations",
+        icon: Sparkles,
+    },
+
+    "/registration": {
+        title: "Policy Registration",
+        icon: FilePlus,
+    },
+
+    "/payments": {
+        title: "Premium Payments",
+        icon: Wallet,
+    },
+
+    "/search": {
+        title: "Policy Search",
+        icon: Search,
+    },
 });
 
-// Application header with authenticated customer details
+
+/* =========================================================
+   PREMIUM APPLICATION HEADER
+   ========================================================= */
+
 export default function Header({ onMenuClick }) {
     const { profile } = useAuth();
     const location = useLocation();
 
-    const pageTitle =
-        PAGE_TITLES[location.pathname] || "Dashboard";
+    // Resolve the current page title and navigation icon.
+    const currentPage =
+        PAGE_DETAILS[location.pathname] ||
+        PAGE_DETAILS["/dashboard"];
 
-    const initials = getInitials(profile?.fullName || "");
+    const PageIcon = currentPage.icon;
+
+    // Generate initials from the authenticated customer name.
+    const initials = getInitials(
+        profile?.fullName || ""
+    );
+
+    const isAiPage =
+        location.pathname === "/recommendations";
 
     return (
         <header
             className="
                 sticky top-0 z-30
-                border-b border-slate-200
-                bg-white/95 backdrop-blur-md
+                border-b border-slate-200/80
+                bg-white/90
+                shadow-[0_4px_20px_rgba(15,23,42,0.025)]
+                backdrop-blur-xl
             "
         >
             <div
                 className="
-                    flex min-h-[84px]
+                    mx-auto flex min-h-[88px]
+                    w-full max-w-[1600px]
                     items-center justify-between
-                    gap-4 px-4 py-4
-                    sm:px-6 lg:px-8
+                    gap-3 px-4 py-4
+                    sm:gap-5 sm:px-6
+                    lg:px-8
                 "
             >
-                {/* Mobile menu and current page title */}
-                <div className="flex min-w-0 items-center gap-3">
+                {/* Mobile navigation and page information */}
+                <div
+                    className="
+                        flex min-w-0 flex-1
+                        items-center gap-3
+                        sm:gap-4
+                    "
+                >
+                    {/* Mobile navigation menu button */}
                     <button
                         type="button"
                         onClick={onMenuClick}
                         className="
-                            rounded-lg border border-slate-200
-                            p-2.5 text-slate-600
-                            hover:bg-slate-50
+                            flex h-11 w-11 shrink-0
+                            items-center justify-center
+                            rounded-xl
+                            border border-slate-200
+                            bg-white text-slate-600
+                            shadow-sm
+                            transition-all duration-200
+                            hover:border-teal-200
+                            hover:bg-teal-50
+                            hover:text-teal-700
                             lg:hidden
                         "
                         aria-label="Open navigation menu"
                     >
-                        <Menu size={21} />
+                        <Menu
+                            size={21}
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                        />
                     </button>
 
+                    {/* Current page icon */}
+                    <div
+                        className={`
+                            hidden h-12 w-12 shrink-0
+                            items-center justify-center
+                            rounded-[14px] border
+                            sm:flex
+                            ${isAiPage
+                                ? `
+                                    border-indigo-100
+                                    bg-indigo-50
+                                    text-indigo-600
+                                `
+                                : `
+                                    border-teal-100
+                                    bg-teal-50
+                                    text-teal-700
+                                `
+                            }
+                        `}
+                        aria-hidden="true"
+                    >
+                        <PageIcon
+                            size={23}
+                            strokeWidth={1.8}
+                        />
+                    </div>
+
+                    {/* Breadcrumb and page title */}
                     <div className="min-w-0">
-                        {/* Current page breadcrumb */}
-                        <div
+                        <nav
                             className="
-                                mb-1 hidden items-center gap-1
-                                text-xs text-slate-500
+                                mb-1 hidden items-center
+                                gap-1.5 text-[11px]
+                                font-medium
                                 sm:flex
                             "
+                            aria-label="Breadcrumb"
                         >
-                            <span>Customer Portal</span>
+                            <span className="text-slate-500">
+                                Customer Portal
+                            </span>
 
                             <ChevronRight
                                 size={13}
+                                strokeWidth={1.8}
+                                className="text-slate-400"
                                 aria-hidden="true"
                             />
 
-                            <span>{pageTitle}</span>
-                        </div>
+                            <span
+                                className={`
+                                    truncate
+                                    ${isAiPage
+                                        ? "text-indigo-600"
+                                        : "text-teal-700"
+                                    }
+                                `}
+                                aria-current="page"
+                            >
+                                {currentPage.title}
+                            </span>
+                        </nav>
 
                         <h1
                             className="
                                 truncate text-lg
-                                font-bold tracking-tight
-                                sm:text-xl
+                                font-bold leading-tight
+                                tracking-[-0.5px]
+                                text-[#14243B]
+                                sm:text-[22px]
                             "
                         >
-                            {pageTitle}
+                            {currentPage.title}
                         </h1>
                     </div>
                 </div>
 
-                {/* Authenticated customer information */}
+                {/* Authenticated customer profile */}
                 <div
                     className="
-                        flex shrink-0
+                        flex min-w-0 shrink-0
                         items-center gap-3
                     "
                 >
-                    {/* Customer avatar */}
+                    {/* Premium customer profile container */}
                     <div
                         className="
-                            flex h-11 w-11
-                            items-center justify-center
-                            rounded-full bg-teal-50
-                            text-sm font-bold text-teal-700
-                            ring-1 ring-teal-100
+                            flex items-center gap-3
+                            rounded-2xl
+                            sm:border sm:border-slate-200/80
+                            sm:bg-gradient-to-br
+                            sm:from-white sm:to-slate-50
+                            sm:py-2 sm:pl-2 sm:pr-4
+                            sm:shadow-sm
                         "
-                        aria-hidden="true"
                     >
-                        {initials}
-                    </div>
-
-                    {/* Customer name and email */}
-                    <div className="hidden sm:block">
-                        <p
+                        {/* Customer initials avatar */}
+                        <div
                             className="
-                                text-sm font-semibold
-                                text-slate-800
+                                relative flex h-11 w-11
+                                shrink-0 items-center
+                                justify-center
+                                overflow-hidden
+                                rounded-xl
+                                bg-gradient-to-br
+                                from-teal-500 to-teal-800
+                                text-sm font-bold
+                                tracking-wide text-white
+                                shadow-md shadow-teal-700/15
+                            "
+                            aria-hidden="true"
+                        >
+                            {/* Decorative avatar highlight */}
+                            <span
+                                className="
+                                    pointer-events-none
+                                    absolute -right-3 -top-3
+                                    h-9 w-9 rounded-full
+                                    bg-white/15
+                                "
+                            />
+
+                            <span className="relative">
+                                {initials}
+                            </span>
+                        </div>
+
+                        {/* Existing customer name and email */}
+                        <div
+                            className="
+                                hidden min-w-0
+                                max-w-[180px]
+                                md:block
+                                xl:max-w-[240px]
                             "
                         >
-                            {profile?.fullName}
-                        </p>
+                            <p
+                                className="
+                                    truncate text-[13px]
+                                    font-semibold
+                                    leading-relaxed
+                                    text-[#14243B]
+                                "
+                                title={profile?.fullName}
+                            >
+                                {profile?.fullName}
+                            </p>
 
-                        <p className="text-xs text-slate-500">
-                            {profile?.email}
-                        </p>
+                            <p
+                                className="
+                                    truncate text-[11px]
+                                    leading-relaxed
+                                    text-slate-500
+                                "
+                                title={profile?.email}
+                            >
+                                {profile?.email}
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>

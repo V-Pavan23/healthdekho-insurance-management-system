@@ -3,19 +3,38 @@
     <head>
         <meta charset="UTF-8" />
 
+        <!-- Responsive application viewport -->
         <meta
             name="viewport"
             content="width=device-width, initial-scale=1.0"
         />
 
+        <!-- Application identity -->
         <meta
-            name="description"
-            content="HealthDekho Insurance Management System"
+            name="application-name"
+            content="HealthDekho"
         />
 
         <meta
+            name="description"
+            content="HealthDekho is an AI-powered insurance management system for personalized policy recommendations, policy registration, premium payments and policy search."
+        />
+
+        <!-- Premium application theme -->
+        <meta
             name="theme-color"
-            content="#0B213B"
+            content="#0B172A"
+        />
+
+        <meta
+            name="color-scheme"
+            content="light"
+        />
+
+        <!-- Prevent search engine indexing of the customer portal -->
+        <meta
+            name="robots"
+            content="noindex, nofollow"
         />
 
         <!-- HealthDekho brand favicon -->
@@ -25,12 +44,22 @@
             href="/favicon.svg"
         />
 
+        <!-- Browser tab title -->
         <title>HealthDekho | Insurance Management System</title>
     </head>
 
     <body>
+        <!-- React application mounting point -->
         <div id="root"></div>
 
+        <!-- JavaScript fallback -->
+        <noscript>
+            HealthDekho requires JavaScript to provide its
+            insurance management services. Please enable
+            JavaScript in your browser.
+        </noscript>
+
+        <!-- React application entry point -->
         <script
             type="module"
             src="/src/main.jsx"

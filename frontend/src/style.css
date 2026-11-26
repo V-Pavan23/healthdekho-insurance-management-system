@@ -1,50 +1,107 @@
 @import "tailwindcss";
 
-/* =========================================
-   HEALTHDEKHO - GLOBAL DESIGN SYSTEM
-   ========================================= */
+/* =========================================================
+   HEALTHDEKHO INSURANCE MANAGEMENT SYSTEM
+   CONSOLIDATED PREMIUM ENTERPRISE DESIGN SYSTEM
+
+   File: frontend/src/style.css
+
+   Existing design tokens, reusable classes, animations
+   and responsive styles are preserved.
+
+   Duplicate declarations have been consolidated.
+   Final browser and production build verification pending.
+   ========================================================= */
+
+
+/* =========================================================
+   1. GLOBAL DESIGN TOKENS
+   ========================================================= */
 
 :root {
+    /* Primary brand colors */
     --color-primary: #0d9488;
     --color-primary-dark: #0f766e;
     --color-primary-light: #e6f7f5;
 
-    --color-navy: #0b213b;
+    /* Enterprise navy palette */
+    --color-navy: #0b172a;
     --color-navy-light: #163451;
 
+    /* Artificial intelligence palette */
     --color-ai: #6366f1;
     --color-ai-light: #eef2ff;
 
-    --color-background: #f4f7fb;
+    /* Application surfaces */
+    --color-background: #f4f7fc;
     --color-surface: #ffffff;
 
-    --color-text: #172b4d;
+    /* Typography and borders */
+    --color-text: #14243b;
     --color-text-secondary: #64748b;
-    --color-border: #e2e8f0;
+    --color-border: #e0e7ef;
 
+    /* Semantic status colors */
     --color-success: #059669;
     --color-warning: #d97706;
     --color-danger: #dc2626;
 
-    --radius-small: 8px;
-    --radius-medium: 12px;
-    --radius-large: 20px;
+    /* Border radius */
+    --radius-small: 10px;
+    --radius-medium: 14px;
+    --radius-large: 22px;
 
-    --shadow-small: 0 2px 8px rgba(11, 33, 59, 0.05);
-    --shadow-medium: 0 8px 24px rgba(11, 33, 59, 0.08);
-    --shadow-large: 0 20px 48px rgba(11, 33, 59, 0.12);
+    /* Elevation system */
+    --shadow-small:
+        0 2px 4px rgba(15, 23, 42, 0.025),
+        0 6px 18px rgba(15, 23, 42, 0.045);
 
-    --transition: 180ms ease;
+    --shadow-medium:
+        0 8px 20px rgba(15, 23, 42, 0.06),
+        0 16px 40px rgba(15, 23, 42, 0.06);
 
+    --shadow-large:
+        0 20px 40px rgba(15, 23, 42, 0.10),
+        0 32px 64px rgba(15, 23, 42, 0.08);
+
+    /* Brand gradients */
+    --gradient-primary:
+        linear-gradient(
+            135deg,
+            #0d9488,
+            #0f766e
+        );
+
+    --gradient-ai:
+        linear-gradient(
+            135deg,
+            #6366f1,
+            #4f46e5
+        );
+
+    --gradient-navy:
+        linear-gradient(
+            135deg,
+            #0b172a,
+            #102f46
+        );
+
+    /* Consistent transition timing */
+    --transition:
+        220ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Global typography */
     font-family: "Inter", "Segoe UI", sans-serif;
     font-synthesis: none;
+
     color: var(--color-text);
     background: var(--color-background);
 }
 
-/* =========================================
-   BASE STYLES
-   ========================================= */
+
+/* =========================================================
+   2. GLOBAL BASE STYLES
+   ========================================================= */
 
 * {
     box-sizing: border-box;
@@ -56,26 +113,47 @@ html {
 
 body {
     margin: 0;
+
     min-width: 320px;
     min-height: 100vh;
+
+    font-family: "Inter", "Segoe UI", sans-serif;
     font-size: 14px;
-    line-height: 1.6;
+    line-height: 1.65;
+
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+
+    background:
+        radial-gradient(
+            ellipse at 100% 0%,
+            rgba(13, 148, 136, 0.055),
+            transparent 35%
+        ),
+        radial-gradient(
+            ellipse at 0% 100%,
+            rgba(99, 102, 241, 0.045),
+            transparent 35%
+        ),
+        var(--color-background);
 }
 
 #root {
     min-height: 100vh;
 }
 
-/* Default heading styles with Tailwind utility support */
+
+/* Base typography supports Tailwind utility overrides. */
+
 @layer base {
     h1,
     h2,
     h3,
     h4 {
         margin: 0;
+
         color: var(--color-text);
+
         font-weight: 700;
         line-height: 1.3;
     }
@@ -111,53 +189,92 @@ a {
     background: #99f6e4;
 }
 
-/* =========================================
-   TYPOGRAPHY
-   ========================================= */
+
+/* =========================================================
+   3. TYPOGRAPHY SYSTEM
+   ========================================================= */
 
 .page-title {
-    font-size: clamp(24px, 3vw, 32px);
+    font-size: clamp(26px, 3vw, 36px);
     font-weight: 750;
-    letter-spacing: -0.8px;
+
+    letter-spacing: -1.2px;
+    line-height: 1.2;
 }
 
 .page-description {
-    margin-top: 6px;
+    margin-top: 8px;
+
     color: var(--color-text-secondary);
+
     font-size: 14px;
+    line-height: 1.7;
 }
 
 .section-title {
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 700;
-    letter-spacing: -0.3px;
+
+    letter-spacing: -0.5px;
+    line-height: 1.35;
 }
 
 .section-description {
-    margin-top: 4px;
+    margin-top: 5px;
+
     color: var(--color-text-secondary);
+
     font-size: 13px;
+    line-height: 1.65;
 }
 
 .text-muted {
     color: var(--color-text-secondary);
 }
 
+
+/* Maintain consistent alignment for financial values. */
+
 .numeric-value {
     font-variant-numeric: tabular-nums;
+    letter-spacing: -0.3px;
 }
 
-/* =========================================
-   CARDS AND SURFACES
-   ========================================= */
+
+/* =========================================================
+   4. PREMIUM CARDS AND SURFACES
+   ========================================================= */
 
 .surface-card {
-    padding: 24px;
-    background: var(--color-surface);
+    min-width: 0;
+
+    padding: 28px;
+
+    background:
+        linear-gradient(
+            145deg,
+            #ffffff 0%,
+            #ffffff 75%,
+            #fcfdff 100%
+        );
+
     border: 1px solid var(--color-border);
     border-radius: var(--radius-large);
+
     box-shadow: var(--shadow-small);
+
+    transition:
+        border-color var(--transition),
+        box-shadow var(--transition);
 }
+
+.surface-card:hover {
+    border-color: #d3dfe9;
+    box-shadow: var(--shadow-medium);
+}
+
+
+/* Interactive cards provide subtle elevation on hover. */
 
 .interactive-card {
     transition:
@@ -167,316 +284,942 @@ a {
 }
 
 .interactive-card:hover {
-    transform: translateY(-3px);
-    border-color: #b8dcd7;
+    transform: translateY(-4px);
+
+    border-color: rgba(13, 148, 136, 0.35);
+
     box-shadow: var(--shadow-medium);
 }
 
-/* =========================================
-   BUTTONS
-   ========================================= */
+
+/* Translucent glass surface for reusable components. */
+
+.glass-surface {
+    background: rgba(255, 255, 255, 0.80);
+
+    border: 1px solid rgba(255, 255, 255, 0.65);
+
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+
+    box-shadow: var(--shadow-small);
+}
+
+
+/* =========================================================
+   5. PREMIUM BUTTON SYSTEM
+   ========================================================= */
 
 .btn {
     display: inline-flex;
+
     align-items: center;
     justify-content: center;
+
     gap: 8px;
-    min-height: 44px;
-    padding: 11px 20px;
+
+    min-height: 46px;
+
+    padding: 12px 21px;
+
     border: 1px solid transparent;
-    border-radius: var(--radius-medium);
-    font-size: 14px;
-    font-weight: 600;
+    border-radius: 12px;
+
+    font-size: 13px;
+    font-weight: 650;
+
+    letter-spacing: 0.1px;
+
     transition:
         background var(--transition),
+        color var(--transition),
+        border-color var(--transition),
         transform var(--transition),
         box-shadow var(--transition);
 }
 
-.btn:active:not(:disabled) {
-    transform: scale(0.98);
-}
+
+/* Primary action button */
 
 .btn-primary {
     color: #ffffff;
-    background: var(--color-primary);
+
+    background: var(--gradient-primary);
+
+    box-shadow:
+        0 3px 6px rgba(13, 148, 136, 0.12),
+        0 5px 14px rgba(13, 148, 136, 0.15);
 }
 
 .btn-primary:hover:not(:disabled) {
-    background: var(--color-primary-dark);
-    box-shadow: 0 5px 15px rgba(13, 148, 136, 0.2);
+    background:
+        linear-gradient(
+            135deg,
+            #0f766e,
+            #115e59
+        );
+
+    transform: translateY(-2px);
+
+    box-shadow:
+        0 8px 22px rgba(13, 148, 136, 0.25);
 }
+
+
+/* Secondary action button */
 
 .btn-secondary {
     color: var(--color-text);
+
     background: #ffffff;
-    border-color: var(--color-border);
+
+    border-color: #dbe4ee;
+
+    box-shadow:
+        0 2px 4px rgba(15, 23, 42, 0.025);
 }
 
 .btn-secondary:hover:not(:disabled) {
-    background: #f8fafc;
+    color: var(--color-primary-dark);
+
+    background: #f0fdfa;
+
+    border-color: #99d9d0;
+
+    transform: translateY(-1px);
 }
+
+
+/* AI recommendation action button */
 
 .btn-ai {
     color: #ffffff;
-    background: linear-gradient(135deg, #6366f1, #4f46e5);
+
+    background: var(--gradient-ai);
+
+    box-shadow:
+        0 4px 14px rgba(99, 102, 241, 0.22);
 }
 
 .btn-ai:hover:not(:disabled) {
-    box-shadow: 0 5px 15px rgba(99, 102, 241, 0.25);
+    background:
+        linear-gradient(
+            135deg,
+            #4f46e5,
+            #4338ca
+        );
+
+    transform: translateY(-2px);
+
+    box-shadow:
+        0 8px 24px rgba(99, 102, 241, 0.32);
 }
+
+
+/* Destructive action button */
 
 .btn-danger {
     color: var(--color-danger);
+
     background: #fef2f2;
+}
+
+.btn-danger:hover:not(:disabled) {
+    color: #b91c1c;
+
+    background: #fee2e2;
+}
+
+
+/* Shared button interaction states */
+
+.btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+}
+
+.btn:disabled {
+    cursor: not-allowed;
+
+    opacity: 0.55;
+
+    box-shadow: none;
+    transform: none;
 }
 
 .btn-full {
     width: 100%;
 }
 
-/* =========================================
-   FORM ELEMENTS
-   ========================================= */
+
+/* =========================================================
+   6. PROFESSIONAL FORM CONTROLS
+   ========================================================= */
 
 .form-group {
     display: flex;
+
     flex-direction: column;
-    gap: 7px;
+
+    gap: 9px;
 }
 
 .form-label {
-    color: var(--color-text);
+    color: #24364d;
+
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 650;
 }
 
 .form-control {
     width: 100%;
-    min-height: 46px;
-    padding: 12px 14px;
+    min-width: 0;
+    min-height: 48px;
+
+    padding: 12px 15px;
+
     color: var(--color-text);
+
     background: #ffffff;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-medium);
+
+    border: 1px solid #dbe4ee;
+    border-radius: 12px;
+
     outline: none;
+
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.025);
+
     transition:
+        background var(--transition),
         border-color var(--transition),
         box-shadow var(--transition);
 }
 
+
+/* Placeholder appearance */
+
 .form-control::placeholder {
     color: #94a3b8;
+
+    font-size: 13px;
+}
+
+
+/* Editable field interaction */
+
+.form-control:hover:not(:disabled):not([readonly]) {
+    border-color: #aabfce;
 }
 
 .form-control:focus {
+    background: #ffffff;
+
     border-color: var(--color-primary);
-    box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.1);
+
+    box-shadow:
+        0 0 0 4px rgba(13, 148, 136, 0.11);
 }
 
-/* Apply muted styling only to read-only or disabled fields */
+
+/* Apply muted styling only to read-only or disabled fields. */
+
 input.form-control[readonly],
 textarea.form-control[readonly],
 .form-control:disabled {
-    color: var(--color-text-secondary);
-    background: #f8fafc;
+    color: #64748b;
+
+    background: #f4f7fa;
+
+    border-color: #e2e8f0;
+
+    box-shadow: none;
 }
 
-/* Editable dropdown */
+
+/* Editable dropdown fields */
+
 select.form-control {
+    padding-right: 16px;
+
     cursor: pointer;
 }
 
-/* Disabled dropdown */
 select.form-control:disabled {
     cursor: not-allowed;
 }
 
+
+/* Multiline input fields */
+
 textarea.form-control {
-    min-height: 110px;
+    min-height: 125px;
+
+    line-height: 1.75;
+
     resize: vertical;
 }
 
-input[type="checkbox"] {
-    width: 17px;
-    height: 17px;
+
+/* Checkbox and radio controls */
+
+input[type="checkbox"],
+input[type="radio"] {
     accent-color: var(--color-primary);
+}
+
+input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+
+    border-radius: 5px;
+
     cursor: pointer;
 }
 
+input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+}
+
+
+/* Form guidance and validation messages */
+
 .form-hint {
     color: var(--color-text-secondary);
+
     font-size: 12px;
+    line-height: 1.6;
 }
 
 .form-error {
-    color: var(--color-danger);
+    color: #b91c1c;
+
     font-size: 12px;
+    font-weight: 500;
 }
 
-/* =========================================
-   DATA TABLES
-   ========================================= */
+
+/* =========================================================
+   7. ENTERPRISE DATA TABLES
+   ========================================================= */
 
 .table-container {
     width: 100%;
+    min-width: 0;
+
     overflow-x: auto;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-medium);
+
+    background: #ffffff;
+
+    border: 1px solid #e0e7ef;
+    border-radius: 15px;
+
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
 }
 
 .data-table {
     width: 100%;
+
     border-collapse: collapse;
+
     text-align: left;
+
     font-size: 13px;
+    line-height: 1.65;
 }
 
+
+/* Table header */
+
 .data-table thead {
-    background: #f8fafc;
+    background:
+        linear-gradient(
+            180deg,
+            #f8fafc,
+            #f1f5f9
+        );
 }
 
 .data-table th {
-    padding: 15px 16px;
-    color: var(--color-text-secondary);
+    padding: 16px;
+
+    color: #52657c;
+
     font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
+    font-weight: 750;
+
+    letter-spacing: 0.65px;
+
     text-transform: uppercase;
+
     white-space: nowrap;
+
+    border-bottom: 1px solid #dfe7ef;
 }
 
+
+/* Table cells */
+
 .data-table td {
-    padding: 16px;
-    border-top: 1px solid #edf2f7;
+    padding: 18px 16px;
+
+    border-top: 1px solid #eaf0f6;
+
     vertical-align: middle;
+
+    font-variant-numeric: tabular-nums;
 }
+
+
+/* Table row interaction */
 
 .data-table tbody tr {
     transition: background var(--transition);
 }
 
-.data-table tbody tr:hover {
-    background: #f8fafc;
+.data-table tbody tr:nth-child(even) {
+    background: #fcfdff;
 }
 
-/* =========================================
-   STATUS INDICATORS
-   ========================================= */
+.data-table tbody tr:hover {
+    background: #f0fdfa;
+}
+
+.data-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+
+/* Preserve visible highlighting for selected payment rows. */
+
+.data-table tbody tr:has(input[type="checkbox"]:checked) {
+    background: #e6f7f5;
+}
+
+
+/* Table links */
+
+.data-table a {
+    transition: color var(--transition);
+}
+
+.data-table a:hover {
+    color: var(--color-primary-dark);
+}
+
+
+/* =========================================================
+   8. REFINED STATUS INDICATORS
+   ========================================================= */
 
 .status-badge {
     display: inline-flex;
+
     align-items: center;
+
     gap: 6px;
-    padding: 5px 11px;
+
+    padding: 6px 11px;
+
+    border: 1px solid transparent;
     border-radius: 999px;
+
     font-size: 11px;
     font-weight: 650;
+
+    letter-spacing: 0.1px;
+
     white-space: nowrap;
 }
 
+
+/* Active, paid and successful statuses */
+
 .status-success {
     color: #047857;
-    background: #d1fae5;
+
+    background: #ecfdf5;
+
+    border-color: #a7f3d0;
 }
 
+
+/* Pending and partially paid statuses */
+
 .status-warning {
-    color: #b45309;
-    background: #fef3c7;
+    color: #92400e;
+
+    background: #fffbeb;
+
+    border-color: #fde68a;
 }
+
+
+/* Overdue and unsuccessful statuses */
 
 .status-danger {
     color: #b91c1c;
-    background: #fee2e2;
+
+    background: #fef2f2;
+
+    border-color: #fecaca;
 }
+
+
+/* Neutral policy statuses */
 
 .status-neutral {
     color: #475569;
+
     background: #f1f5f9;
+
+    border-color: #e2e8f0;
 }
+
+
+/* AI recommendation suitability indicators */
 
 .status-ai {
     color: #4338ca;
-    background: #e0e7ff;
+
+    background: #eef2ff;
+
+    border-color: #c7d2fe;
 }
 
-/* =========================================
-   PAYMENT PROGRESS
-   ========================================= */
+
+/* =========================================================
+   9. PAYMENT PROGRESS VISUALIZATION
+   ========================================================= */
 
 .progress-track {
     width: 100%;
-    height: 8px;
+    height: 10px;
+
     overflow: hidden;
-    background: #e8eef4;
+
+    background: #e8eef5;
+
     border-radius: 999px;
+
+    box-shadow:
+        inset 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 .progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, #0d9488, #14b8a6);
+
+    background:
+        linear-gradient(
+            90deg,
+            #0f766e,
+            #0d9488,
+            #2dd4bf
+        );
+
     border-radius: inherit;
-    transition: width 500ms ease;
+
+    box-shadow:
+        0 0 12px rgba(20, 184, 166, 0.20);
+
+    transition:
+        width 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* =========================================
-   FEEDBACK AND EMPTY STATES
-   ========================================= */
+
+/* =========================================================
+   10. FEEDBACK MESSAGES AND ALERTS
+   ========================================================= */
 
 .alert {
     display: flex;
+
     align-items: flex-start;
+
     gap: 10px;
-    padding: 14px 16px;
+
+    padding: 15px 18px;
+
     border: 1px solid transparent;
-    border-radius: var(--radius-medium);
+    border-radius: 13px;
+
     font-size: 13px;
+    line-height: 1.65;
 }
+
+
+/* Error and validation feedback */
 
 .alert-error {
     color: #b91c1c;
+
     background: #fef2f2;
+
     border-color: #fecaca;
 }
 
+
+/* Successful operation feedback */
+
 .alert-success {
     color: #047857;
+
     background: #ecfdf5;
+
     border-color: #a7f3d0;
 }
 
+
+/* Informational feedback */
+
 .alert-info {
-    color: #1d4ed8;
+    color: #1e40af;
+
     background: #eff6ff;
+
     border-color: #bfdbfe;
 }
 
+
+/* =========================================================
+   11. EMPTY STATE PRESENTATION
+   ========================================================= */
+
 .empty-state {
     display: flex;
+
     flex-direction: column;
+
     align-items: center;
     justify-content: center;
-    gap: 12px;
+
+    min-height: 220px;
+
+    gap: 14px;
+
     padding: 48px 24px;
+
     text-align: center;
+
     color: var(--color-text-secondary);
 }
 
-/* =========================================
-   LOADING ANIMATIONS
-   ========================================= */
+.empty-state p {
+    max-width: 440px;
+
+    line-height: 1.75;
+}
+
+
+/* =========================================================
+   12. PREMIUM HERO BANNERS
+   ========================================================= */
+
+.premium-hero {
+    position: relative;
+
+    isolation: isolate;
+
+    overflow: hidden;
+
+    padding: clamp(24px, 4vw, 40px);
+
+    color: #ffffff;
+
+    background: var(--gradient-navy);
+
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 24px;
+
+    box-shadow: var(--shadow-medium);
+}
+
+
+/* Decorative ambient lighting */
+
+.premium-hero::before {
+    position: absolute;
+
+    z-index: -1;
+
+    top: -130px;
+    right: -90px;
+
+    width: 380px;
+    height: 380px;
+
+    content: "";
+
+    pointer-events: none;
+
+    background:
+        radial-gradient(
+            circle,
+            rgba(45, 212, 191, 0.20),
+            transparent 70%
+        );
+
+    border-radius: 50%;
+}
+
+
+/* Decorative enterprise grid pattern */
+
+.premium-hero::after {
+    position: absolute;
+
+    z-index: -1;
+
+    inset: 0;
+
+    content: "";
+
+    pointer-events: none;
+
+    background-image:
+        linear-gradient(
+            rgba(255, 255, 255, 0.025) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.025) 1px,
+            transparent 1px
+        );
+
+    background-size: 32px 32px;
+}
+
+
+/* Maintain heading contrast on dark hero backgrounds. */
+
+.premium-hero h1,
+.premium-hero h2 {
+    color: #ffffff;
+}
+
+
+/* AI-specific hero background */
+
+.premium-hero-ai {
+    background:
+        linear-gradient(
+            135deg,
+            #171936,
+            #29265e,
+            #373078
+        );
+}
+
+.premium-hero-ai::before {
+    background:
+        radial-gradient(
+            circle,
+            rgba(129, 140, 248, 0.35),
+            transparent 70%
+        );
+}
+
+
+/* =========================================================
+   13. REUSABLE PREMIUM ICON SURFACES
+   ========================================================= */
+
+.premium-icon {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    width: 46px;
+    height: 46px;
+
+    color: var(--color-primary-dark);
+
+    background: var(--color-primary-light);
+
+    border: 1px solid rgba(13, 148, 136, 0.08);
+    border-radius: 14px;
+}
+
+
+/* AI-specific icon surface */
+
+.premium-icon-ai {
+    color: #4f46e5;
+
+    background: #eef2ff;
+
+    border-color: #e0e7ff;
+}
+
+
+/* Large decorative hero icon */
+
+.premium-hero-icon {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    width: 112px;
+    height: 112px;
+
+    color: #5eead4;
+
+    background: rgba(45, 212, 191, 0.08);
+
+    border: 1px solid rgba(45, 212, 191, 0.20);
+    border-radius: 28px;
+
+    box-shadow:
+        inset 0 0 28px rgba(45, 212, 191, 0.05);
+}
+
+.premium-hero-ai .premium-hero-icon {
+    color: #c7d2fe;
+
+    background: rgba(129, 140, 248, 0.12);
+
+    border-color: rgba(129, 140, 248, 0.25);
+}
+
+
+/* =========================================================
+   14. CUSTOMER AND POLICY INFORMATION SURFACES
+   ========================================================= */
+
+.premium-info-tile {
+    min-width: 0;
+
+    padding: 18px;
+
+    background:
+        linear-gradient(
+            145deg,
+            #f8fafc,
+            #f1f5f9
+        );
+
+    border: 1px solid #e8eef5;
+    border-radius: 14px;
+
+    overflow-wrap: anywhere;
+
+    transition:
+        border-color var(--transition),
+        background var(--transition);
+}
+
+.premium-info-tile:hover {
+    background: #f0fdfa;
+
+    border-color: #b8e3dd;
+}
+
+
+/* Information field label */
+
+.premium-info-label {
+    display: block;
+
+    margin-bottom: 7px;
+
+    color: var(--color-text-secondary);
+
+    font-size: 12px;
+    font-weight: 500;
+}
+
+
+/* Information field value */
+
+.premium-info-value {
+    display: block;
+
+    color: var(--color-text);
+
+    font-size: 14px;
+    font-weight: 650;
+}
+
+
+/* =========================================================
+   15. PAGE ENTRANCE ANIMATIONS
+   ========================================================= */
+
+.animate-page-enter {
+    animation:
+        premiumPageEnter
+        450ms
+        cubic-bezier(0.22, 1, 0.36, 1)
+        both;
+}
+
+@keyframes premiumPageEnter {
+    from {
+        opacity: 0;
+
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+
+        transform: translateY(0);
+    }
+}
+
+
+/* Subtle appearance animation for dynamic content */
+
+.animate-soft-appear {
+    animation:
+        premiumSoftAppear
+        350ms
+        ease
+        both;
+}
+
+@keyframes premiumSoftAppear {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+
+/* =========================================================
+   16. ENHANCED LOADING STATES
+   ========================================================= */
 
 .skeleton {
     overflow: hidden;
-    background: linear-gradient(
-        90deg,
-        #e9eef4 25%,
-        #f8fafc 50%,
-        #e9eef4 75%
-    );
+
+    background:
+        linear-gradient(
+            100deg,
+            #e9eef5 20%,
+            #f8fafc 50%,
+            #e9eef5 80%
+        );
+
     background-size: 200% 100%;
-    border-radius: var(--radius-small);
-    animation: shimmer 1.5s infinite;
+
+    border-radius: 12px;
+
+    animation:
+        shimmer
+        1.6s
+        ease-in-out
+        infinite;
 }
 
 @keyframes shimmer {
@@ -489,13 +1232,22 @@ input[type="checkbox"] {
     }
 }
 
+
+/* Button and request loading spinner */
+
 .spinner {
     width: 20px;
     height: 20px;
+
     border: 2px solid currentColor;
     border-right-color: transparent;
     border-radius: 50%;
-    animation: spin 0.7s linear infinite;
+
+    animation:
+        spin
+        0.8s
+        linear
+        infinite;
 }
 
 @keyframes spin {
@@ -504,13 +1256,14 @@ input[type="checkbox"] {
     }
 }
 
-/* =========================================
-   SCROLLBAR AND ACCESSIBILITY
-   ========================================= */
+
+/* =========================================================
+   17. CUSTOM SCROLLBAR STYLING
+   ========================================================= */
 
 ::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -519,26 +1272,95 @@ input[type="checkbox"] {
 
 ::-webkit-scrollbar-thumb {
     background: #cbd5e1;
+
+    border: 2px solid transparent;
     border-radius: 999px;
+
+    background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
     background: #94a3b8;
+
+    background-clip: padding-box;
 }
+
+
+/* =========================================================
+   18. KEYBOARD ACCESSIBILITY
+   ========================================================= */
 
 :focus-visible {
     outline: 2px solid var(--color-primary);
+
     outline-offset: 3px;
 }
 
-/* =========================================
-   RESPONSIVE DESIGN
-   ========================================= */
+.btn-ai:focus-visible {
+    outline-color: var(--color-ai);
+}
+
+
+/* =========================================================
+   19. RESPONSIVE DESIGN — TABLETS AND SMALL DESKTOPS
+   ========================================================= */
+
+@media (max-width: 1024px) {
+
+    .surface-card {
+        padding: 22px;
+    }
+
+    .premium-hero {
+        padding: 28px;
+    }
+
+    .premium-hero-icon {
+        width: 90px;
+        height: 90px;
+    }
+
+    .data-table th,
+    .data-table td {
+        padding: 14px;
+    }
+
+}
+
+
+/* =========================================================
+   20. RESPONSIVE DESIGN — MOBILE AND SMALL TABLETS
+   ========================================================= */
 
 @media (max-width: 768px) {
+
     .surface-card {
         padding: 18px;
-        border-radius: 16px;
+
+        border-radius: 18px;
+    }
+
+    .premium-hero {
+        padding: 22px;
+
+        border-radius: 20px;
+    }
+
+    .premium-hero-icon {
+        width: 72px;
+        height: 72px;
+
+        border-radius: 20px;
+    }
+
+    .page-title {
+        font-size: 26px;
+
+        letter-spacing: -0.6px;
+    }
+
+    .section-title {
+        font-size: 18px;
     }
 
     .data-table th,
@@ -546,17 +1368,92 @@ input[type="checkbox"] {
         padding: 12px;
     }
 
+    .premium-info-tile {
+        padding: 15px;
+    }
+
+    .empty-state {
+        padding: 32px 16px;
+    }
+
+}
+
+
+/* =========================================================
+   21. RESPONSIVE DESIGN — COMPACT MOBILE DEVICES
+   ========================================================= */
+
+@media (max-width: 480px) {
+
+    .surface-card {
+        padding: 15px;
+
+        border-radius: 16px;
+    }
+
+    .premium-hero {
+        padding: 20px;
+    }
+
+    .premium-hero-icon {
+        width: 56px;
+        height: 56px;
+
+        border-radius: 16px;
+    }
+
     .page-title {
         font-size: 24px;
     }
+
+    .btn {
+        min-height: 44px;
+
+        padding: 11px 15px;
+    }
+
+    .form-control {
+        font-size: 16px;
+    }
+
 }
 
+
+/* =========================================================
+   22. REDUCED MOTION ACCESSIBILITY
+   ========================================================= */
+
 @media (prefers-reduced-motion: reduce) {
+
     *,
     *::before,
     *::after {
         animation-duration: 0.01ms !important;
+
+        animation-iteration-count: 1 !important;
+
         transition-duration: 0.01ms !important;
+
         scroll-behavior: auto !important;
     }
+
+    .interactive-card:hover,
+    .btn:hover:not(:disabled) {
+        transform: none;
+    }
+
 }
+
+
+/* =========================================================
+   END OF HEALTHDEKHO GLOBAL DESIGN SYSTEM
+
+   Replace the complete existing style.css with this code.
+   Save using Ctrl + S.
+
+   All existing reusable CSS class names are retained.
+   Selected installment highlighting has been strengthened.
+   No backend, API, database or dependency changes required.
+
+   Next step: application verification and production build.
+   ========================================================= */

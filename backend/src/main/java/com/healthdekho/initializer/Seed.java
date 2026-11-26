@@ -1,4 +1,18 @@
-package com.healthdekho;
+package com.healthdekho.initializer;
+
+import com.healthdekho.entity.Customer;
+import com.healthdekho.entity.Product;
+import com.healthdekho.entity.Policy;
+import com.healthdekho.entity.Installment;
+import com.healthdekho.entity.Payment;
+
+import com.healthdekho.repository.Customers;
+import com.healthdekho.repository.Products;
+import com.healthdekho.repository.Policies;
+import com.healthdekho.repository.Installments;
+import com.healthdekho.repository.Payments;
+
+import com.healthdekho.service.PolicyService;
 
 import org.springframework.stereotype.Component;
 import org.springframework.boot.CommandLineRunner;
@@ -10,7 +24,14 @@ import java.time.YearMonth;
 import java.math.BigDecimal;
 import java.util.List;
 
-
+/**
+ * Database initializer responsible for creating sample customers,
+ * insurance products, registered policies, premium installments
+ * and payment records.
+ *
+ * Prevents duplicate records during subsequent application startups
+ * and preserves existing customer data.
+ */
 @Component
 public class Seed implements CommandLineRunner {
 
@@ -21,8 +42,9 @@ public class Seed implements CommandLineRunner {
     private final Payments payments;
     private final PasswordEncoder passwordEncoder;
 
-
-    // Constructor Injection
+    /**
+     * Constructor-based dependency injection.
+     */
     public Seed(
             Customers customers,
             Products products,
@@ -31,6 +53,7 @@ public class Seed implements CommandLineRunner {
             Payments payments,
             PasswordEncoder passwordEncoder
     ) {
+
         this.customers = customers;
         this.products = products;
         this.policies = policies;
@@ -39,8 +62,9 @@ public class Seed implements CommandLineRunner {
         this.passwordEncoder = passwordEncoder;
     }
 
-
-    // Execute sample data initialization on application startup
+    /**
+     * Executes sample data initialization on application startup.
+     */
     @Override
     @Transactional
     public void run(String... args) {
@@ -54,10 +78,9 @@ public class Seed implements CommandLineRunner {
         );
     }
 
-
-    // ==========================================
+    // =========================================================
     // 1. CUSTOMER INITIALIZATION
-    // ==========================================
+    // =========================================================
 
     private void seedCustomers() {
 
@@ -83,7 +106,10 @@ public class Seed implements CommandLineRunner {
         );
     }
 
-
+    /**
+     * Creates a sample customer only when the email address
+     * does not already exist in the database.
+     */
     private void createCustomer(
             String email,
             String fullName,
@@ -91,30 +117,30 @@ public class Seed implements CommandLineRunner {
             String phone
     ) {
 
-        // Prevent duplicate customer records
+        // Prevent duplicate customer records.
         if (customers.findByEmail(email).isPresent()) {
             return;
         }
 
         Customer customer = new Customer();
 
-        customer.email = email;
-        customer.fullName = fullName;
-        customer.dateOfBirth = LocalDate.parse(dateOfBirth);
-        customer.phone = phone;
-        customer.status = "ACTIVE";
+        customer.setEmail(email);
+        customer.setFullName(fullName);
+        customer.setDateOfBirth(LocalDate.parse(dateOfBirth));
+        customer.setPhone(phone);
+        customer.setStatus("ACTIVE");
 
-        // Store encoded demo password
-        customer.passwordHash =
-                passwordEncoder.encode("Demo@123");
+        // Store encoded demo password.
+        customer.setPasswordHash(
+                passwordEncoder.encode("Demo@123")
+        );
 
         customers.save(customer);
     }
 
-
-    // ==========================================
+    // =========================================================
     // 2. INSURANCE PRODUCT INITIALIZATION
-    // ==========================================
+    // =========================================================
 
     private void seedProducts() {
 
@@ -155,7 +181,10 @@ public class Seed implements CommandLineRunner {
         );
     }
 
-
+    /**
+     * Creates an insurance product with its premium amount,
+     * policy term, coverage and customer eligibility criteria.
+     */
     private void createProduct(
             String productCode,
             String policyName,
@@ -168,37 +197,41 @@ public class Seed implements CommandLineRunner {
             int maxEntryAge
     ) {
 
-        // Prevent duplicate insurance products
+        // Prevent duplicate insurance products.
         if (products.findByProductCode(productCode).isPresent()) {
             return;
         }
 
         Product product = new Product();
 
-        product.productCode = productCode;
-        product.policyName = policyName;
-        product.policyType = policyType;
-        product.termMonths = termMonths;
-        product.premiumFrequency = premiumFrequency;
+        product.setProductCode(productCode);
+        product.setPolicyName(policyName);
+        product.setPolicyType(policyType);
+        product.setTermMonths(termMonths);
+        product.setPremiumFrequency(premiumFrequency);
 
-        product.premiumAmount = new BigDecimal(premiumAmount);
-        product.sumInsured = new BigDecimal(sumInsured);
+        product.setPremiumAmount(
+                new BigDecimal(premiumAmount)
+        );
 
-        product.minEntryAge = minEntryAge;
-        product.maxEntryAge = maxEntryAge;
-        product.active = true;
+        product.setSumInsured(
+                new BigDecimal(sumInsured)
+        );
+
+        product.setMinEntryAge(minEntryAge);
+        product.setMaxEntryAge(maxEntryAge);
+        product.setActive(true);
 
         products.save(product);
     }
 
-
-    // ==========================================
+    // =========================================================
     // 3. CUSTOMER POLICY INITIALIZATION
-    // ==========================================
+    // =========================================================
 
     private void seedPolicies() {
 
-        // Aarav Sharma - Secure Term Insurance
+        // Aarav Sharma - Secure Term Insurance.
         createPolicy(
                 "aarav.sharma@example.com",
                 "HD-TERM-001",
@@ -206,7 +239,7 @@ public class Seed implements CommandLineRunner {
                 LocalDate.of(2026, 11, 20)
         );
 
-        // Meera Iyer - Family Health Insurance
+        // Meera Iyer - Family Health Insurance.
         createPolicy(
                 "meera.iyer@example.com",
                 "HD-HEALTH-001",
@@ -215,7 +248,10 @@ public class Seed implements CommandLineRunner {
         );
     }
 
-
+    /**
+     * Creates a sample registered policy and initializes its
+     * premium installment schedule and sample payment records.
+     */
     private void createPolicy(
             String customerEmail,
             String productCode,
@@ -231,56 +267,77 @@ public class Seed implements CommandLineRunner {
                 .findByProductCode(productCode)
                 .orElseThrow();
 
-        // Prevent duplicate policy registration
+        // Prevent duplicate policy registration.
         if (policies.existsByCustomerIdAndProductId(
-                customer.id, product.id)) {
+                customer.getId(),
+                product.getId())) {
+
             return;
         }
 
         int frequencyMonths =
-                PolicyService.months(product.premiumFrequency);
+                PolicyService.months(
+                        product.getPremiumFrequency()
+                );
 
         int totalInstallments =
-                product.termMonths / frequencyMonths;
+                product.getTermMonths() / frequencyMonths;
 
         Policy policy = new Policy();
 
-        policy.customer = customer;
-        policy.product = product;
-        policy.policyNumber = policyNumber;
-        policy.startDate = startDate;
+        policy.setCustomer(customer);
+        policy.setProduct(product);
+        policy.setPolicyNumber(policyNumber);
+        policy.setStartDate(startDate);
 
-        policy.maturityDate = startDate
-                .plusMonths(product.termMonths)
-                .minusDays(1);
+        policy.setMaturityDate(
+                startDate
+                        .plusMonths(product.getTermMonths())
+                        .minusDays(1)
+        );
 
-        policy.premiumFrequency = product.premiumFrequency;
-        policy.premiumAmount = product.premiumAmount;
-        policy.sumInsured = product.sumInsured;
+        policy.setPremiumFrequency(
+                product.getPremiumFrequency()
+        );
 
-        policy.totalPremiumPayable = product.premiumAmount
-                .multiply(BigDecimal.valueOf(totalInstallments));
+        policy.setPremiumAmount(
+                product.getPremiumAmount()
+        );
 
-        policy.status = "ACTIVE";
+        policy.setSumInsured(
+                product.getSumInsured()
+        );
+
+        policy.setTotalPremiumPayable(
+                product.getPremiumAmount()
+                        .multiply(
+                                BigDecimal.valueOf(totalInstallments)
+                        )
+        );
+
+        policy.setStatus("ACTIVE");
 
         policies.save(policy);
 
-        // Generate complete premium installment schedule
+        // Generate complete premium installment schedule.
         generateInstallments(
                 policy,
                 frequencyMonths,
                 totalInstallments
         );
 
-        // Initialize sample premium payments
+        // Initialize sample premium payments.
         seedPayments(policy);
     }
 
-
-    // ==========================================
+    // =========================================================
     // 4. PREMIUM INSTALLMENT INITIALIZATION
-    // ==========================================
+    // =========================================================
 
+    /**
+     * Generates installment due dates according to the policy's
+     * premium frequency and assigns a one-month grace period.
+     */
     private void generateInstallments(
             Policy policy,
             int frequencyMonths,
@@ -290,11 +347,11 @@ public class Seed implements CommandLineRunner {
         for (int index = 0; index < totalInstallments; index++) {
 
             YearMonth paymentMonth = YearMonth
-                    .from(policy.startDate)
+                    .from(policy.getStartDate())
                     .plusMonths((long) index * frequencyMonths);
 
             int dueDay = Math.min(
-                    policy.startDate.getDayOfMonth(),
+                    policy.getStartDate().getDayOfMonth(),
                     paymentMonth.lengthOfMonth()
             );
 
@@ -302,35 +359,44 @@ public class Seed implements CommandLineRunner {
 
             Installment installment = new Installment();
 
-            installment.policy = policy;
-            installment.installmentNumber = index + 1;
-            installment.dueDate = dueDate;
+            installment.setPolicy(policy);
+            installment.setInstallmentNumber(index + 1);
+            installment.setDueDate(dueDate);
 
-            installment.gracePeriodEndDate =
-                    dueDate.plusMonths(1);
+            installment.setGracePeriodEndDate(
+                    dueDate.plusMonths(1)
+            );
 
-            installment.scheduledAmount = policy.premiumAmount;
-            installment.paidAmount = BigDecimal.ZERO;
-            installment.penalty = BigDecimal.ZERO;
-            installment.paymentStatus = "PENDING";
+            installment.setScheduledAmount(
+                    policy.getPremiumAmount()
+            );
+
+            installment.setPaidAmount(BigDecimal.ZERO);
+            installment.setPenalty(BigDecimal.ZERO);
+            installment.setPaymentStatus("PENDING");
 
             installments.save(installment);
         }
     }
 
-
-    // ==========================================
+    // =========================================================
     // 5. PREMIUM PAYMENT INITIALIZATION
-    // ==========================================
+    // =========================================================
 
+    /**
+     * Creates sample full and partial premium payments
+     * for the initially registered customer policies.
+     */
     private void seedPayments(Policy policy) {
 
         List<Installment> schedule = installments
-                .findByPolicyIdOrderByInstallmentNumber(policy.id);
+                .findByPolicyIdOrderByInstallmentNumber(
+                        policy.getId()
+                );
 
-        if ("HDP-2026-0001".equals(policy.policyNumber)) {
+        if ("HDP-2026-0001".equals(policy.getPolicyNumber())) {
 
-            // Aarav's first installment - fully paid
+            // Aarav's first installment - fully paid.
             createPayment(
                     schedule.get(0),
                     "TXN-HD-000001",
@@ -339,12 +405,13 @@ public class Seed implements CommandLineRunner {
                     "UPI"
             );
 
-            // Aarav's second installment - partially paid
+            // Aarav's second installment - partially paid.
             LocalDate samplePaymentDate =
                     LocalDate.of(2026, 12, 20);
 
-            // Avoid recording a payment in the future
+            // Avoid recording a payment in the future.
             if (samplePaymentDate.isAfter(LocalDate.now())) {
+
                 samplePaymentDate = LocalDate.now();
             }
 
@@ -356,9 +423,10 @@ public class Seed implements CommandLineRunner {
                     "NET_BANKING"
             );
 
-        } else if ("HDP-2026-0002".equals(policy.policyNumber)) {
+        } else if ("HDP-2026-0002".equals(
+                policy.getPolicyNumber())) {
 
-            // Meera's yearly installment - fully paid
+            // Meera's yearly installment - fully paid.
             createPayment(
                     schedule.get(0),
                     "TXN-HD-000003",
@@ -369,7 +437,12 @@ public class Seed implements CommandLineRunner {
         }
     }
 
-
+    /**
+     * Creates a sample premium payment after validating
+     * the transaction reference and outstanding amount.
+     *
+     * Updates the installment's paid amount and payment status.
+     */
     private void createPayment(
             Installment installment,
             String transactionReference,
@@ -378,18 +451,20 @@ public class Seed implements CommandLineRunner {
             String paymentMethod
     ) {
 
-        // Prevent duplicate payment transactions
+        // Prevent duplicate payment transactions.
         if (payments.existsByTransactionReference(
                 transactionReference)) {
+
             return;
         }
 
         BigDecimal paymentAmount = new BigDecimal(amount);
 
-        BigDecimal remainingAmount = installment.scheduledAmount
-                .subtract(installment.paidAmount);
+        BigDecimal remainingAmount = installment
+                .getScheduledAmount()
+                .subtract(installment.getPaidAmount());
 
-        // Validate sample payment amount
+        // Validate sample payment amount.
         if (paymentAmount.signum() <= 0
                 || paymentAmount.compareTo(remainingAmount) > 0) {
 
@@ -400,28 +475,30 @@ public class Seed implements CommandLineRunner {
 
         Payment payment = new Payment();
 
-        payment.installment = installment;
-        payment.transactionReference = transactionReference;
-        payment.paymentDate = paymentDate;
-        payment.amountPaid = paymentAmount;
-        payment.penaltyAmount = BigDecimal.ZERO;
-        payment.paymentMethod = paymentMethod;
+        payment.setInstallment(installment);
+        payment.setTransactionReference(transactionReference);
+        payment.setPaymentDate(paymentDate);
+        payment.setAmountPaid(paymentAmount);
+        payment.setPenaltyAmount(BigDecimal.ZERO);
+        payment.setPaymentMethod(paymentMethod);
 
         payments.save(payment);
 
-        // Update installment paid amount
-        installment.paidAmount = installment.paidAmount
-                .add(paymentAmount);
+        // Update installment paid amount.
+        installment.setPaidAmount(
+                installment.getPaidAmount()
+                        .add(paymentAmount)
+        );
 
-        // Update installment payment status
-        if (installment.paidAmount.compareTo(
-                installment.scheduledAmount) == 0) {
+        // Update installment payment status.
+        if (installment.getPaidAmount().compareTo(
+                installment.getScheduledAmount()) == 0) {
 
-            installment.paymentStatus = "PAID";
+            installment.setPaymentStatus("PAID");
 
         } else {
 
-            installment.paymentStatus = "PARTIALLY_PAID";
+            installment.setPaymentStatus("PARTIALLY_PAID");
         }
 
         installments.save(installment);

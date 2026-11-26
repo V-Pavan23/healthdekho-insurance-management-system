@@ -1,4 +1,27 @@
-package com.healthdekho;
+package com.healthdekho.service;
+
+import com.healthdekho.dto.Detail;
+import com.healthdekho.dto.InstallmentDto;
+import com.healthdekho.dto.PaymentDto;
+import com.healthdekho.dto.PaymentLine;
+import com.healthdekho.dto.PaymentRequest;
+import com.healthdekho.dto.PolicyDto;
+import com.healthdekho.dto.ProductDto;
+import com.healthdekho.dto.Registration;
+
+import com.healthdekho.entity.Customer;
+import com.healthdekho.entity.Installment;
+import com.healthdekho.entity.Payment;
+import com.healthdekho.entity.Policy;
+import com.healthdekho.entity.Product;
+import com.healthdekho.entity.RecommendationItem;
+
+import com.healthdekho.repository.Customers;
+import com.healthdekho.repository.Installments;
+import com.healthdekho.repository.Items;
+import com.healthdekho.repository.Payments;
+import com.healthdekho.repository.Policies;
+import com.healthdekho.repository.Products;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,10 +46,13 @@ import java.util.stream.Collectors;
 /**
  * Service layer responsible for insurance policy management,
  * policy registration, premium calculations, payments and search.
+ *
+ * Implements the core business rules of the HealthDekho
+ * Insurance Management System.
  */
 @Service
 @Transactional
-class PolicyService {
+public class PolicyService {
 
     private final Customers customers;
     private final Products products;
@@ -38,8 +64,10 @@ class PolicyService {
     private static final BigDecimal PENALTY_RATE =
             new BigDecimal("0.10");
 
-    // Constructor-based dependency injection
-    PolicyService(
+    /**
+     * Constructor-based dependency injection.
+     */
+    public PolicyService(
             Customers customers,
             Products products,
             Policies policies,
@@ -62,7 +90,8 @@ class PolicyService {
     /**
      * Creates a bad request exception with a meaningful message.
      */
-    static ResponseStatusException bad(String message) {
+    public static ResponseStatusException bad(String message) {
+
         return new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 message
@@ -72,7 +101,8 @@ class PolicyService {
     /**
      * Retrieves a customer using their registered email address.
      */
-    Customer customer(String email) {
+    public Customer customer(String email) {
+
         return customers.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -83,18 +113,19 @@ class PolicyService {
     /**
      * Converts an insurance product entity into a response DTO.
      */
-    static ProductDto dto(Product product) {
+    public static ProductDto dto(Product product) {
+
         return new ProductDto(
-                product.id,
-                product.productCode,
-                product.policyName,
-                product.policyType,
-                product.termMonths,
-                product.premiumFrequency,
-                product.premiumAmount,
-                product.sumInsured,
-                product.minEntryAge,
-                product.maxEntryAge
+                product.getId(),
+                product.getProductCode(),
+                product.getPolicyName(),
+                product.getPolicyType(),
+                product.getTermMonths(),
+                product.getPremiumFrequency(),
+                product.getPremiumAmount(),
+                product.getSumInsured(),
+                product.getMinEntryAge(),
+                product.getMaxEntryAge()
         );
     }
 
@@ -106,7 +137,7 @@ class PolicyService {
 
         Customer customer = customer(email);
 
-        return policies.findByCustomerId(customer.id)
+        return policies.findByCustomerId(customer.getId())
                 .stream()
                 .map(this::dto)
                 .toList();
@@ -116,18 +147,18 @@ class PolicyService {
      * Returns active insurance products that the customer
      * has not already registered for.
      */
-    List<Product> available(Customer customer) {
+    public List<Product> available(Customer customer) {
 
         Set<Long> registeredProductIds =
-                policies.findByCustomerId(customer.id)
+                policies.findByCustomerId(customer.getId())
                         .stream()
-                        .map(policy -> policy.product.id)
+                        .map(policy -> policy.getProduct().getId())
                         .collect(Collectors.toSet());
 
         return products.findByActiveTrue()
                 .stream()
                 .filter(product ->
-                        !registeredProductIds.contains(product.id))
+                        !registeredProductIds.contains(product.getId()))
                 .toList();
     }
 
@@ -138,13 +169,18 @@ class PolicyService {
     /**
      * Converts a premium payment frequency into months.
      */
-    static int months(String frequency) {
+    public static int months(String frequency) {
 
         return switch (frequency) {
+
             case "MONTHLY" -> 1;
+
             case "QUARTERLY" -> 3;
+
             case "HALF_YEARLY" -> 6;
+
             case "YEARLY" -> 12;
+
             default -> throw bad("Invalid premium frequency");
         };
     }
@@ -153,22 +189,23 @@ class PolicyService {
      * Calculates a 10% penalty on the unpaid premium amount
      * after the one-month grace period.
      */
-    static BigDecimal penalty(Installment installment) {
+    public static BigDecimal penalty(Installment installment) {
 
-        if (installment.penalty.signum() > 0) {
-            return installment.penalty;
+        if (installment.getPenalty().signum() > 0) {
+
+            return installment.getPenalty();
         }
 
         boolean gracePeriodExpired = LocalDate.now()
-                .isAfter(installment.gracePeriodEndDate);
+                .isAfter(installment.getGracePeriodEndDate());
 
-        boolean premiumUnpaid = installment.paidAmount
-                .compareTo(installment.scheduledAmount) < 0;
+        boolean premiumUnpaid = installment.getPaidAmount()
+                .compareTo(installment.getScheduledAmount()) < 0;
 
         if (gracePeriodExpired && premiumUnpaid) {
 
-            BigDecimal unpaidAmount = installment.scheduledAmount
-                    .subtract(installment.paidAmount);
+            BigDecimal unpaidAmount = installment.getScheduledAmount()
+                    .subtract(installment.getPaidAmount());
 
             return unpaidAmount
                     .multiply(PENALTY_RATE)
@@ -182,28 +219,31 @@ class PolicyService {
      * Calculates the remaining installment balance,
      * including any applicable penalty.
      */
-    static BigDecimal outstanding(Installment installment) {
+    public static BigDecimal outstanding(Installment installment) {
 
-        return installment.scheduledAmount
+        return installment.getScheduledAmount()
                 .add(penalty(installment))
-                .subtract(installment.paidAmount);
+                .subtract(installment.getPaidAmount());
     }
 
     /**
      * Determines the current payment status of an installment.
      */
-    static String status(Installment installment) {
+    public static String status(Installment installment) {
 
         if (outstanding(installment).signum() == 0) {
+
             return "PAID";
         }
 
         if (LocalDate.now()
-                .isAfter(installment.gracePeriodEndDate)) {
+                .isAfter(installment.getGracePeriodEndDate())) {
+
             return "OVERDUE";
         }
 
-        if (installment.paidAmount.signum() > 0) {
+        if (installment.getPaidAmount().signum() > 0) {
+
             return "PARTIALLY_PAID";
         }
 
@@ -218,18 +258,18 @@ class PolicyService {
      * Converts a policy entity into a detailed response DTO
      * containing premium and payment information.
      */
-    PolicyDto dto(Policy policy) {
+    public PolicyDto dto(Policy policy) {
 
         List<Installment> policyInstallments =
                 installments.findByPolicyIdOrderByInstallmentNumber(
-                        policy.id
+                        policy.getId()
                 );
 
         policyInstallments.forEach(installment ->
-                installment.paymentStatus = status(installment));
+                installment.setPaymentStatus(status(installment)));
 
         BigDecimal totalPaid = policyInstallments.stream()
-                .map(installment -> installment.paidAmount)
+                .map(Installment::getPaidAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         BigDecimal totalOutstanding = policyInstallments.stream()
@@ -258,19 +298,19 @@ class PolicyService {
         }
 
         return new PolicyDto(
-                policy.policyNumber,
-                policy.customer.fullName,
-                policy.customer.dateOfBirth,
-                policy.product.policyName,
-                policy.product.policyType,
-                policy.product.termMonths,
-                policy.startDate,
-                policy.maturityDate,
-                policy.premiumFrequency,
-                policy.premiumAmount,
-                policy.sumInsured,
-                policy.status,
-                policy.totalPremiumPayable,
+                policy.getPolicyNumber(),
+                policy.getCustomer().getFullName(),
+                policy.getCustomer().getDateOfBirth(),
+                policy.getProduct().getPolicyName(),
+                policy.getProduct().getPolicyType(),
+                policy.getProduct().getTermMonths(),
+                policy.getStartDate(),
+                policy.getMaturityDate(),
+                policy.getPremiumFrequency(),
+                policy.getPremiumAmount(),
+                policy.getSumInsured(),
+                policy.getStatus(),
+                policy.getTotalPremiumPayable(),
                 totalPaid,
                 totalOutstanding,
                 paymentStatus
@@ -285,21 +325,24 @@ class PolicyService {
      * Registers a new insurance policy after validating
      * product availability, customer age and policy terms.
      */
-    Policy register(Customer customer, Registration registration) {
+    public Policy register(
+            Customer customer,
+            Registration registration) {
 
         Product product = products.findById(registration.productId())
-                .filter(item -> item.active)
+                .filter(Product::isActive)
                 .orElseThrow(() -> bad("Product unavailable"));
 
         // Prevent duplicate policy registration.
         if (policies.existsByCustomerIdAndProductId(
-                customer.id, product.id)) {
+                customer.getId(),
+                product.getId())) {
 
             throw bad("Already registered");
         }
 
         // Validate customer date of birth and policy start date.
-        if (customer.dateOfBirth.isAfter(LocalDate.now())
+        if (customer.getDateOfBirth().isAfter(LocalDate.now())
                 || registration.startDate().isBefore(LocalDate.now())) {
 
             throw bad("Invalid dates");
@@ -307,50 +350,54 @@ class PolicyService {
 
         // Validate customer age eligibility.
         int customerAge = Period.between(
-                customer.dateOfBirth,
+                customer.getDateOfBirth(),
                 registration.startDate()
         ).getYears();
 
-        if (customerAge < product.minEntryAge
-                || customerAge > product.maxEntryAge) {
+        if (customerAge < product.getMinEntryAge()
+                || customerAge > product.getMaxEntryAge()) {
 
             throw bad("Age not eligible");
         }
 
-        int frequencyMonths = months(product.premiumFrequency);
+        int frequencyMonths = months(product.getPremiumFrequency());
 
         // Validate product terms and financial values.
-        if (product.termMonths <= 0
-                || product.termMonths % frequencyMonths != 0
-                || product.premiumAmount.signum() <= 0
-                || product.sumInsured.signum() <= 0) {
+        if (product.getTermMonths() <= 0
+                || product.getTermMonths() % frequencyMonths != 0
+                || product.getPremiumAmount().signum() <= 0
+                || product.getSumInsured().signum() <= 0) {
 
             throw bad("Invalid product terms");
         }
 
         int totalInstallments =
-                product.termMonths / frequencyMonths;
+                product.getTermMonths() / frequencyMonths;
 
         // Create the customer policy.
         Policy policy = new Policy();
 
-        policy.customer = customer;
-        policy.product = product;
-        policy.policyNumber = "HDP-" + UUID.randomUUID();
-        policy.startDate = registration.startDate();
+        policy.setCustomer(customer);
+        policy.setProduct(product);
+        policy.setPolicyNumber("HDP-" + UUID.randomUUID());
+        policy.setStartDate(registration.startDate());
 
-        policy.maturityDate = policy.startDate
-                .plusMonths(product.termMonths)
-                .minusDays(1);
+        policy.setMaturityDate(
+                policy.getStartDate()
+                        .plusMonths(product.getTermMonths())
+                        .minusDays(1)
+        );
 
-        policy.premiumFrequency = product.premiumFrequency;
-        policy.premiumAmount = product.premiumAmount;
-        policy.sumInsured = product.sumInsured;
+        policy.setPremiumFrequency(product.getPremiumFrequency());
+        policy.setPremiumAmount(product.getPremiumAmount());
+        policy.setSumInsured(product.getSumInsured());
 
-        policy.totalPremiumPayable = product.premiumAmount
-                .multiply(BigDecimal.valueOf(totalInstallments));
+        policy.setTotalPremiumPayable(
+                product.getPremiumAmount()
+                        .multiply(BigDecimal.valueOf(totalInstallments))
+        );
 
-        policy.status = "ACTIVE";
+        policy.setStatus("ACTIVE");
 
         policies.save(policy);
 
@@ -368,14 +415,15 @@ class PolicyService {
             RecommendationItem recommendation =
                     items.findByIdAndRequestCustomerId(
                                     registration.recommendationItemId(),
-                                    customer.id
+                                    customer.getId()
                             )
                             .filter(item ->
-                                    item.product.id.equals(product.id))
+                                    item.getProduct().getId()
+                                            .equals(product.getId()))
                             .orElseThrow(() ->
                                     bad("Invalid recommendation"));
 
-            recommendation.selectedForRegistration = true;
+            recommendation.setSelectedForRegistration(true);
         }
 
         return policy;
@@ -394,24 +442,27 @@ class PolicyService {
         for (int index = 0; index < totalInstallments; index++) {
 
             YearMonth installmentMonth =
-                    YearMonth.from(policy.startDate)
+                    YearMonth.from(policy.getStartDate())
                             .plusMonths((long) index * frequencyMonths);
 
             int dueDay = Math.min(
-                    policy.startDate.getDayOfMonth(),
+                    policy.getStartDate().getDayOfMonth(),
                     installmentMonth.lengthOfMonth()
             );
 
             Installment installment = new Installment();
 
-            installment.policy = policy;
-            installment.installmentNumber = index + 1;
-            installment.dueDate = installmentMonth.atDay(dueDay);
+            installment.setPolicy(policy);
+            installment.setInstallmentNumber(index + 1);
+            installment.setDueDate(installmentMonth.atDay(dueDay));
 
-            installment.gracePeriodEndDate =
-                    installment.dueDate.plusMonths(1);
+            installment.setGracePeriodEndDate(
+                    installment.getDueDate().plusMonths(1)
+            );
 
-            installment.scheduledAmount = product.premiumAmount;
+            installment.setScheduledAmount(
+                    product.getPremiumAmount()
+            );
 
             installments.save(installment);
         }
@@ -424,11 +475,11 @@ class PolicyService {
     /**
      * Retrieves a policy belonging to the authenticated customer.
      */
-    Policy get(Customer customer, String policyNumber) {
+    public Policy get(Customer customer, String policyNumber) {
 
         return policies.findByPolicyNumberAndCustomerId(
                         policyNumber,
-                        customer.id
+                        customer.getId()
                 )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -440,22 +491,22 @@ class PolicyService {
      * Retrieves policy information, premium installments
      * and complete payment history.
      */
-    Detail detail(Policy policy) {
+    public Detail detail(Policy policy) {
 
         PolicyDto policyDetails = dto(policy);
 
         List<InstallmentDto> installmentDetails =
                 installments.findByPolicyIdOrderByInstallmentNumber(
-                                policy.id
+                                policy.getId()
                         )
                         .stream()
                         .map(installment -> new InstallmentDto(
-                                installment.id,
-                                installment.installmentNumber,
-                                installment.dueDate,
-                                installment.gracePeriodEndDate,
-                                installment.scheduledAmount,
-                                installment.paidAmount,
+                                installment.getId(),
+                                installment.getInstallmentNumber(),
+                                installment.getDueDate(),
+                                installment.getGracePeriodEndDate(),
+                                installment.getScheduledAmount(),
+                                installment.getPaidAmount(),
                                 penalty(installment),
                                 outstanding(installment),
                                 status(installment)
@@ -464,16 +515,16 @@ class PolicyService {
 
         List<PaymentDto> paymentHistory =
                 payments.findByInstallmentPolicyIdOrderByCreatedAtDesc(
-                                policy.id
+                                policy.getId()
                         )
                         .stream()
                         .map(payment -> new PaymentDto(
-                                payment.transactionReference,
-                                payment.installment.id,
-                                payment.paymentDate,
-                                payment.amountPaid,
-                                payment.penaltyAmount,
-                                payment.paymentMethod
+                                payment.getTransactionReference(),
+                                payment.getInstallment().getId(),
+                                payment.getPaymentDate(),
+                                payment.getAmountPaid(),
+                                payment.getPenaltyAmount(),
+                                payment.getPaymentMethod()
                         ))
                         .toList();
 
@@ -492,7 +543,7 @@ class PolicyService {
      * Processes full or partial payments for one or more
      * premium installments.
      */
-    Detail pay(Policy policy, PaymentRequest request) {
+    public Detail pay(Policy policy, PaymentRequest request) {
 
         Set<String> supportedPaymentMethods =
                 Set.of("UPI", "CARD", "NET_BANKING");
@@ -518,6 +569,7 @@ class PolicyService {
 
             // Prevent duplicate installments in one request.
             if (!processedInstallments.add(installmentId)) {
+
                 throw bad("Duplicate installment");
             }
 
@@ -525,7 +577,8 @@ class PolicyService {
             Installment installment =
                     installments.locked(installmentId)
                             .filter(item ->
-                                    item.policy.id.equals(policy.id))
+                                    item.getPolicy().getId()
+                                            .equals(policy.getId()))
                             .orElseThrow(() ->
                                     bad("Invalid installment"));
 
@@ -552,27 +605,30 @@ class PolicyService {
                 );
             }
 
-            BigDecimal previousPenalty = installment.penalty;
+            BigDecimal previousPenalty = installment.getPenalty();
 
-            installment.penalty = penalty(installment);
+            installment.setPenalty(penalty(installment));
 
-            installment.paidAmount = installment.paidAmount
-                    .add(paymentAmount);
+            installment.setPaidAmount(
+                    installment.getPaidAmount().add(paymentAmount)
+            );
 
-            installment.paymentStatus = status(installment);
+            installment.setPaymentStatus(status(installment));
 
             // Create the payment transaction record.
             Payment payment = new Payment();
 
-            payment.installment = installment;
-            payment.amountPaid = paymentAmount;
+            payment.setInstallment(installment);
+            payment.setAmountPaid(paymentAmount);
 
-            payment.penaltyAmount = installment.penalty
-                    .subtract(previousPenalty);
+            payment.setPenaltyAmount(
+                    installment.getPenalty()
+                            .subtract(previousPenalty)
+            );
 
-            payment.paymentDate = LocalDate.now();
-            payment.transactionReference = transactionReference;
-            payment.paymentMethod = request.paymentMethod();
+            payment.setPaymentDate(LocalDate.now());
+            payment.setTransactionReference(transactionReference);
+            payment.setPaymentMethod(request.paymentMethod());
 
             payments.save(payment);
         }
@@ -588,7 +644,7 @@ class PolicyService {
      * Searches customer policies using supported criteria
      * and returns paginated results.
      */
-    Page<PolicyDto> search(
+    public Page<PolicyDto> search(
             Customer customer,
             String policyNumber,
             String customerName,
@@ -641,23 +697,28 @@ class PolicyService {
         Page<Policy> matchingPolicies;
 
         if (dateOfBirth != null) {
+
             matchingPolicies = policies
                     .findByCustomerIdAndPolicyNumberAndCustomerDateOfBirth(
-                            customer.id,
+                            customer.getId(),
                             policyNumber,
                             dateOfBirth,
                             pageRequest
                     );
+
         } else if (policyNumber != null) {
+
             matchingPolicies = policies.findByCustomerIdAndPolicyNumber(
-                    customer.id,
+                    customer.getId(),
                     policyNumber,
                     pageRequest
             );
+
         } else {
+
             matchingPolicies = policies
                     .findByCustomerIdAndCustomerFullNameContainingIgnoreCase(
-                            customer.id,
+                            customer.getId(),
                             customerName,
                             pageRequest
                     );

@@ -1,5 +1,8 @@
 package com.healthdekho;
 
+import com.healthdekho.entity.Installment;
+import com.healthdekho.service.PolicyService;
+
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -7,6 +10,13 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/**
+ * Unit tests for premium frequency conversion, installment
+ * payment status, grace period validation and penalty calculation.
+ *
+ * Verifies the core premium payment business rules independently
+ * of the database and external AI services.
+ */
 class PolicyServiceTest {
 
     // 1. Verify premium frequency conversion.
@@ -29,12 +39,20 @@ class PolicyServiceTest {
                 LocalDate.now().plusDays(10)
         );
 
-        assertEquals(0, PolicyService.penalty(installment).signum());
+        assertEquals(
+                0,
+                PolicyService.penalty(installment).signum()
+        );
+
         assertEquals(
                 new BigDecimal("7500.00"),
                 PolicyService.outstanding(installment)
         );
-        assertEquals("PENDING", PolicyService.status(installment));
+
+        assertEquals(
+                "PENDING",
+                PolicyService.status(installment)
+        );
     }
 
     // 3. Verify that no penalty applies on the grace period end date.
@@ -47,8 +65,15 @@ class PolicyServiceTest {
                 LocalDate.now()
         );
 
-        assertEquals(0, PolicyService.penalty(installment).signum());
-        assertEquals("PENDING", PolicyService.status(installment));
+        assertEquals(
+                0,
+                PolicyService.penalty(installment).signum()
+        );
+
+        assertEquals(
+                "PENDING",
+                PolicyService.status(installment)
+        );
     }
 
     // 4. Verify the 10% penalty for an unpaid overdue installment.
@@ -65,11 +90,16 @@ class PolicyServiceTest {
                 new BigDecimal("750.00"),
                 PolicyService.penalty(installment)
         );
+
         assertEquals(
                 new BigDecimal("8250.00"),
                 PolicyService.outstanding(installment)
         );
-        assertEquals("OVERDUE", PolicyService.status(installment));
+
+        assertEquals(
+                "OVERDUE",
+                PolicyService.status(installment)
+        );
     }
 
     // 5. Verify that the penalty applies only to outstanding principal.
@@ -86,11 +116,16 @@ class PolicyServiceTest {
                 new BigDecimal("500.00"),
                 PolicyService.penalty(installment)
         );
+
         assertEquals(
                 new BigDecimal("5500.00"),
                 PolicyService.outstanding(installment)
         );
-        assertEquals("OVERDUE", PolicyService.status(installment));
+
+        assertEquals(
+                "OVERDUE",
+                PolicyService.status(installment)
+        );
     }
 
     // 6. Verify that fully paid installments receive no new penalty.
@@ -103,9 +138,20 @@ class PolicyServiceTest {
                 LocalDate.now().minusDays(1)
         );
 
-        assertEquals(0, PolicyService.penalty(installment).signum());
-        assertEquals(0, PolicyService.outstanding(installment).signum());
-        assertEquals("PAID", PolicyService.status(installment));
+        assertEquals(
+                0,
+                PolicyService.penalty(installment).signum()
+        );
+
+        assertEquals(
+                0,
+                PolicyService.outstanding(installment).signum()
+        );
+
+        assertEquals(
+                "PAID",
+                PolicyService.status(installment)
+        );
     }
 
     // 7. Verify the partially paid installment status.
@@ -122,6 +168,7 @@ class PolicyServiceTest {
                 "PARTIALLY_PAID",
                 PolicyService.status(installment)
         );
+
         assertEquals(
                 new BigDecimal("5000.00"),
                 PolicyService.outstanding(installment)
@@ -142,19 +189,31 @@ class PolicyServiceTest {
                 new BigDecimal("75.00"),
                 PolicyService.penalty(installment)
         );
+
         assertEquals(
                 new BigDecimal("825.00"),
                 PolicyService.outstanding(installment)
         );
 
         // Store the assessed penalty.
-        installment.penalty = PolicyService.penalty(installment);
+        installment.setPenalty(
+                PolicyService.penalty(installment)
+        );
 
         // Simulate complete settlement of premium and penalty.
-        installment.paidAmount = new BigDecimal("1325.00");
+        installment.setPaidAmount(
+                new BigDecimal("1325.00")
+        );
 
-        assertEquals(0, PolicyService.outstanding(installment).signum());
-        assertEquals("PAID", PolicyService.status(installment));
+        assertEquals(
+                0,
+                PolicyService.outstanding(installment).signum()
+        );
+
+        assertEquals(
+                "PAID",
+                PolicyService.status(installment)
+        );
     }
 
     // 9. Verify that an existing penalty is not recalculated.
@@ -167,27 +226,35 @@ class PolicyServiceTest {
                 LocalDate.now().minusDays(1)
         );
 
-        installment.penalty = PolicyService.penalty(installment);
+        installment.setPenalty(
+                PolicyService.penalty(installment)
+        );
 
         assertEquals(
                 new BigDecimal("500.00"),
-                installment.penalty
+                installment.getPenalty()
         );
 
         // Simulate an additional partial payment of 1000.
-        installment.paidAmount = new BigDecimal("3500.00");
+        installment.setPaidAmount(
+                new BigDecimal("3500.00")
+        );
 
         assertEquals(
                 new BigDecimal("500.00"),
                 PolicyService.penalty(installment)
         );
+
         assertEquals(
                 new BigDecimal("4500.00"),
                 PolicyService.outstanding(installment)
         );
     }
 
-    // Reusable helper for creating installment test data.
+    /**
+     * Reusable helper for creating installment test data
+     * with configurable premium amounts and grace periods.
+     */
     private Installment createInstallment(
             String scheduledAmount,
             String paidAmount,
@@ -196,12 +263,25 @@ class PolicyServiceTest {
 
         Installment installment = new Installment();
 
-        installment.scheduledAmount = new BigDecimal(scheduledAmount);
-        installment.paidAmount = new BigDecimal(paidAmount);
-        installment.penalty = BigDecimal.ZERO;
-        installment.gracePeriodEndDate = gracePeriodEndDate;
-        installment.dueDate = gracePeriodEndDate.minusMonths(1);
-        installment.paymentStatus = "PENDING";
+        installment.setScheduledAmount(
+                new BigDecimal(scheduledAmount)
+        );
+
+        installment.setPaidAmount(
+                new BigDecimal(paidAmount)
+        );
+
+        installment.setPenalty(BigDecimal.ZERO);
+
+        installment.setGracePeriodEndDate(
+                gracePeriodEndDate
+        );
+
+        installment.setDueDate(
+                gracePeriodEndDate.minusMonths(1)
+        );
+
+        installment.setPaymentStatus("PENDING");
 
         return installment;
     }

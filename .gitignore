@@ -3,8 +3,9 @@
 .env.*
 !.env.example
 
-# Private Spring Boot configuration
-**/application-local.properties
+# Private configuration overrides
+**/application-secrets.properties
+**/application-private.properties
 
 # Backend generated build files
 backend/target/
@@ -12,6 +13,11 @@ backend/target/
 # Frontend dependencies and generated build files
 frontend/node_modules/
 frontend/dist/
+
+# Release artifacts and generated JAR files
+release/
+*.jar
+*.jar.original
 
 # IDE-generated files
 .idea/

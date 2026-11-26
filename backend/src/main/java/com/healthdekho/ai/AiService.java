@@ -1,4 +1,19 @@
-package com.healthdekho;
+package com.healthdekho.ai;
+
+import com.healthdekho.dto.AiChoice;
+import com.healthdekho.dto.AiInput;
+import com.healthdekho.dto.AiOutput;
+import com.healthdekho.dto.RecommendationDto;
+
+import com.healthdekho.entity.Customer;
+import com.healthdekho.entity.Product;
+import com.healthdekho.entity.RecommendationItem;
+import com.healthdekho.entity.RecommendationRequest;
+
+import com.healthdekho.repository.Items;
+import com.healthdekho.repository.Requests;
+
+import com.healthdekho.service.PolicyService;
 
 import java.time.LocalDate;
 import java.time.Period;
@@ -16,6 +31,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+/**
+ * AI integration layer responsible for generating personalized
+ * insurance recommendations using Spring AI and AWS Bedrock.
+ *
+ * Validates customer eligibility, constructs recommendation prompts,
+ * processes structured AI responses and persists validated
+ * recommendations for future policy registration.
+ */
 @Service
 public class AiService {
 
@@ -31,6 +54,9 @@ public class AiService {
     private final Items items;
     private final String model;
 
+    /**
+     * Constructor-based dependency injection.
+     */
     public AiService(
             ChatClient.Builder builder,
             PolicyService policyService,
@@ -60,7 +86,7 @@ public class AiService {
 
         // Calculate customer age.
         LocalDate dateOfBirth = input.dateOfBirth() == null
-                ? customer.dateOfBirth
+                ? customer.getDateOfBirth()
                 : input.dateOfBirth();
 
         int age = Period.between(
@@ -73,8 +99,8 @@ public class AiService {
                 .available(customer)
                 .stream()
                 .filter(product ->
-                        age >= product.minEntryAge
-                        && age <= product.maxEntryAge)
+                        age >= product.getMinEntryAge()
+                        && age <= product.getMaxEntryAge())
                 .toList();
 
         if (eligibleProducts.isEmpty()) {
@@ -144,15 +170,15 @@ public class AiService {
         RecommendationRequest request =
                 new RecommendationRequest();
 
-        request.customer = customer;
-        request.calculatedAge = age;
-        request.insuranceGoals = input.insuranceGoals();
-        request.preferredTerm = input.preferredTerm();
-        request.preferredPolicyType = input.preferredPolicyType();
-        request.modelName = model;
-        request.modelVersion = "configured";
-        request.promptVersion = "rec-v1";
-        request.prompt = prompt;
+        request.setCustomer(customer);
+        request.setCalculatedAge(age);
+        request.setInsuranceGoals(input.insuranceGoals());
+        request.setPreferredTerm(input.preferredTerm());
+        request.setPreferredPolicyType(input.preferredPolicyType());
+        request.setModelName(model);
+        request.setModelVersion("configured");
+        request.setPromptVersion("rec-v1");
+        request.setPrompt(prompt);
 
         requests.save(request);
 
@@ -182,7 +208,7 @@ public class AiService {
                 // Accept only products from the eligible database catalog.
                 eligibleProducts.stream()
                         .filter(product ->
-                                product.productCode.equals(
+                                product.getProductCode().equals(
                                         choice.productCode()))
                         .findFirst()
                         .ifPresent(product -> {
@@ -190,25 +216,29 @@ public class AiService {
                             RecommendationItem item =
                                     new RecommendationItem();
 
-                            item.request = request;
-                            item.product = product;
-                            item.rankOrder =
-                                    recommendations.size() + 1;
+                            item.setRequest(request);
+                            item.setProduct(product);
 
-                            item.recommendationReason =
-                                    choice.recommendationReason();
+                            item.setRankOrder(
+                                    recommendations.size() + 1
+                            );
 
-                            item.suitability =
-                                    choice.suitability();
+                            item.setRecommendationReason(
+                                    choice.recommendationReason()
+                            );
+
+                            item.setSuitability(
+                                    choice.suitability()
+                            );
 
                             items.save(item);
 
                             recommendations.add(
                                     new RecommendationDto(
-                                            item.id,
+                                            item.getId(),
                                             PolicyService.dto(product),
-                                            item.recommendationReason,
-                                            item.suitability
+                                            item.getRecommendationReason(),
+                                            item.getSuitability()
                                     )
                             );
                         });

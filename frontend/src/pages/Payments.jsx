@@ -30,12 +30,12 @@ import EmptyState from "../components/EmptyState";
 // Reusable section heading
 function SectionHeading({ icon: Icon, title, description }) {
     return (
-        <div className="mb-6 flex items-center gap-3">
+        <div className="mb-7 flex items-center gap-4">
             <div
                 className="
-                    flex h-11 w-11 shrink-0
+                    flex h-12 w-12 shrink-0
                     items-center justify-center
-                    rounded-xl bg-teal-50
+                    rounded-[14px] border border-teal-100 bg-teal-50
                 "
             >
                 <Icon
@@ -60,12 +60,12 @@ function SectionHeading({ icon: Icon, title, description }) {
 // Reusable policy information field
 function InformationField({ label, value }) {
     return (
-        <div className="min-w-0">
+        <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-white p-4">
             <dt className="text-xs text-slate-500">
                 {label}
             </dt>
 
-            <dd className="mt-2 break-words font-semibold">
+            <dd className="mt-3 break-words font-semibold text-[#14243B]">
                 {value ?? "—"}
             </dd>
         </div>
@@ -74,24 +74,25 @@ function InformationField({ label, value }) {
 
 // Reusable premium summary card
 function AmountCard({ label, amount, color }) {
-    return (
-        <div
-            className="
-                rounded-2xl border border-slate-200
-                bg-slate-50 p-5
-            "
-        >
-            <p className="text-sm text-slate-500">
-                {label}
-            </p>
+    const isPaid = color === "text-emerald-600";
+    const isRemaining = color === "text-amber-600";
+    const Icon = isPaid ? CheckCircle2 : isRemaining ? CalendarDays : Wallet;
 
-            <p
-                className={`
-                    numeric-value mt-3 break-words
-                    text-xl font-bold xl:text-2xl
-                    ${color}
-                `}
-            >
+    const appearance = isPaid
+        ? "border-emerald-100 from-emerald-50 to-white"
+        : isRemaining
+            ? "border-amber-100 from-amber-50 to-white"
+            : "border-slate-200 from-slate-50 to-white";
+
+    return (
+        <div className={`min-w-0 rounded-[22px] border bg-gradient-to-br p-5 sm:p-6 ${appearance}`}>
+            <div className="mb-5 flex items-center gap-3">
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/70 bg-white ${color}`}>
+                    <Icon size={21} strokeWidth={1.8} aria-hidden="true" />
+                </span>
+                <p className="text-sm font-medium text-slate-600">{label}</p>
+            </div>
+            <p className={`numeric-value break-words text-2xl font-bold tracking-tight xl:text-[28px] ${color}`}>
                 {formatCurrency(amount)}
             </p>
         </div>
@@ -351,9 +352,10 @@ const paymentProgress = policy
 
             <section
                 className="
-                    relative overflow-hidden
-                    rounded-3xl bg-[#0B213B]
-                    p-6 shadow-lg sm:p-9
+                    relative isolate overflow-hidden
+                    rounded-[28px] bg-gradient-to-br
+                    from-[#0B172A] via-[#102A43] to-[#123D4D]
+                    p-6 shadow-[0_12px_35px_rgba(15,23,42,0.15)] sm:p-9
                 "
             >
                 <div
@@ -361,8 +363,17 @@ const paymentProgress = policy
                         pointer-events-none absolute
                         -right-20 -top-20
                         h-80 w-80 rounded-full
-                        bg-teal-400/10 blur-3xl
+                        bg-teal-400/20 blur-[100px]
                     "
+                    aria-hidden="true"
+                />
+
+                <div
+                    className="pointer-events-none absolute inset-0 -z-10 opacity-[0.045]"
+                    style={{
+                        backgroundImage: "linear-gradient(white 1px, transparent 1px), linear-gradient(90deg, white 1px, transparent 1px)",
+                        backgroundSize: "36px 36px",
+                    }}
                     aria-hidden="true"
                 />
 
@@ -376,8 +387,9 @@ const paymentProgress = policy
                     <div>
                         <p
                             className="
-                                mb-3 text-xs font-semibold
-                                tracking-widest text-teal-300
+                                mb-5 inline-flex rounded-full border border-teal-300/20
+                                bg-teal-400/10 px-3.5 py-1.5 text-[10px]
+                                font-semibold tracking-[0.12em] text-teal-200
                             "
                         >
                             PREMIUM PAYMENT MANAGEMENT
@@ -385,8 +397,8 @@ const paymentProgress = policy
 
                         <h2
                             className="
-                                text-2xl font-bold
-                                tracking-tight sm:text-3xl
+                                text-[28px] font-bold leading-tight
+                                tracking-[-1px] sm:text-[36px]
                             "
                             style={{ color: "#FFFFFF" }}
                         >
@@ -406,20 +418,17 @@ const paymentProgress = policy
                     </div>
 
                     <div
-                        className="
-                            hidden h-28 w-28 shrink-0
-                            items-center justify-center
-                            rounded-3xl
-                            border border-teal-400/20
-                            bg-teal-400/10 sm:flex
-                        "
+                        className="relative hidden h-[180px] w-[180px] shrink-0 items-center justify-center md:flex"
                         aria-hidden="true"
                     >
-                        <Wallet
-                            size={60}
-                            strokeWidth={1.3}
-                            className="text-teal-300"
-                        />
+                        <div className="absolute h-36 w-36 rounded-full bg-teal-400/20 blur-3xl" />
+                        <div className="absolute h-[176px] w-[176px] rounded-full border border-teal-300/10" />
+                        <div className="absolute h-[148px] w-[148px] rounded-full border border-dashed border-teal-300/25" />
+                        <div className="relative flex h-[112px] w-[112px] items-center justify-center rounded-[30px] border border-teal-300/25 bg-gradient-to-br from-teal-400/20 to-teal-700/10 backdrop-blur-md">
+                            <Wallet size={64} strokeWidth={1.4} className="text-teal-200" />
+                        </div>
+                        <span className="absolute left-4 top-10 h-2 w-2 rounded-full bg-teal-300" />
+                        <span className="absolute bottom-5 right-8 h-2 w-2 rounded-full bg-indigo-300" />
                     </div>
                 </div>
             </section>
@@ -463,7 +472,7 @@ const paymentProgress = policy
                                 )
                             }
                             placeholder="Enter policy identifier"
-                            className="form-control"
+                            className="form-control !min-h-[50px]"
                             disabled={busy}
                             required
                         />
@@ -472,7 +481,7 @@ const paymentProgress = policy
                     <button
                         type="submit"
                         disabled={busy}
-                        className="btn btn-primary"
+                        className="btn btn-primary !min-h-[50px]"
                     >
                         {searching ? (
                             <>
@@ -530,10 +539,7 @@ const paymentProgress = policy
 
                         <dl
                             className="
-                                grid gap-6
-                                rounded-2xl border
-                                border-slate-200
-                                bg-slate-50 p-5
+                                grid gap-4
                                 sm:grid-cols-2
                                 xl:grid-cols-3
                             "
@@ -606,7 +612,7 @@ const paymentProgress = policy
                         </div>
 
                         {/* Visual representation of payment progress */}
-                        <div className="mt-6">
+                        <div className="mt-6 rounded-[22px] border border-teal-100 bg-gradient-to-br from-teal-50/60 to-white p-5 sm:p-6">
                             <div
                                 className="
                                     mb-3 flex flex-wrap
@@ -624,7 +630,7 @@ const paymentProgress = policy
                             </div>
 
                             <div
-                                className="progress-track"
+                                className="progress-track !h-3"
                                 role="progressbar"
                                 aria-label="Premium payment progress"
                                 aria-valuemin={0}
@@ -643,7 +649,7 @@ const paymentProgress = policy
                                 />
                             </div>
 
-                            <p className="mt-2 text-right text-xs text-slate-500">
+                            <p className="mt-3 text-right text-lg font-bold tabular-nums text-teal-700">
                                 {paymentProgress.toFixed(2)}%
                             </p>
                         </div>
@@ -696,7 +702,7 @@ const paymentProgress = policy
                                 <div
                                     className="
                                         table-container
-                                        max-h-[580px]
+                                        max-h-[580px] rounded-xl border border-slate-200
                                         overflow-auto
                                     "
                                 >
@@ -841,7 +847,7 @@ const paymentProgress = policy
                                                                         }`
                                                                     }
                                                                     className="
-                                                                        h-4 w-4
+                                                                        h-5 w-5 rounded
                                                                         cursor-pointer
                                                                         accent-teal-600
                                                                         disabled:cursor-not-allowed
@@ -877,7 +883,7 @@ const paymentProgress = policy
                                                                         }
                                                                         className="
                                                                             form-control
-                                                                            !w-[130px]
+                                                                            !w-[140px] !min-h-[44px]
                                                                         "
                                                                         required
                                                                     />
@@ -939,7 +945,7 @@ const paymentProgress = policy
                                                 crypto.randomUUID()
                                             );
                                         }}
-                                        className="form-control"
+                                        className="form-control !min-h-[50px]"
                                     >
                                         <option value="UPI">
                                             UPI
@@ -958,20 +964,20 @@ const paymentProgress = policy
                                 {/* Selected payment summary */}
                                 <div
                                     className="
-                                        rounded-2xl
-                                        border border-teal-100
-                                        bg-teal-50 p-5
+                                        rounded-[24px]
+                                        bg-gradient-to-br from-[#115E59] via-[#0F766E] to-[#0D9488]
+                                        p-6 shadow-lg shadow-teal-900/10
                                     "
                                 >
-                                    <p className="text-sm text-teal-800">
+                                    <p className="text-sm font-medium text-teal-100">
                                         Selected Payment Amount
                                     </p>
 
                                     <p
                                         className="
                                             numeric-value mt-2
-                                            text-3xl font-bold
-                                            text-teal-700
+                                            text-[34px] font-bold tracking-tight
+                                            text-white
                                         "
                                     >
                                         {formatCurrency(
@@ -979,7 +985,7 @@ const paymentProgress = policy
                                         )}
                                     </p>
 
-                                    <p className="mt-2 text-xs text-teal-700">
+                                    <p className="mt-3 text-xs text-teal-100">
                                         {selectedCount} installment(s)
                                         selected
                                     </p>
@@ -1033,7 +1039,7 @@ const paymentProgress = policy
                                             crypto.randomUUID()
                                         );
                                     }}
-                                    className="btn btn-secondary"
+                                    className="btn btn-secondary !min-h-[50px]"
                                 >
                                     Clear Selection
                                 </button>
@@ -1043,7 +1049,7 @@ const paymentProgress = policy
                                     disabled={
                                         busy || selectedCount === 0
                                     }
-                                    className="btn btn-primary"
+                                    className="btn btn-primary !min-h-[50px]"
                                 >
                                     {paying ? (
                                         <>

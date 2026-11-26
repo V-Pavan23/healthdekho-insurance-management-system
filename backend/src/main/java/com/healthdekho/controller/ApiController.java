@@ -1,33 +1,52 @@
+package com.healthdekho.controller;
 
-package com.healthdekho;
+import com.healthdekho.ai.AiService;
+
+import com.healthdekho.dto.AiInput;
+import com.healthdekho.dto.Detail;
+import com.healthdekho.dto.PaymentRequest;
+import com.healthdekho.dto.PolicyDto;
+import com.healthdekho.dto.ProductDto;
+import com.healthdekho.dto.Profile;
+import com.healthdekho.dto.RecommendationDto;
+import com.healthdekho.dto.Registration;
+
+import com.healthdekho.entity.Customer;
+import com.healthdekho.entity.Policy;
+
+import com.healthdekho.service.PolicyService;
 
 import jakarta.validation.Valid;
 
-import org.springframework.dao.DataAccessException;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 /**
  * REST controller responsible for handling customer profiles,
  * insurance products, policy registration, premium payments,
  * policy searches and AI-based insurance recommendations.
+ *
+ * Delegates business logic to the service and AI integration
+ * layers and returns structured DTO responses to the frontend.
  */
 @RestController
 @RequestMapping("/api")
 @Transactional
-class ApiController {
+public class ApiController {
 
     private final PolicyService policyService;
     private final AiService aiService;
@@ -57,10 +76,10 @@ class ApiController {
                 policyService.customer(principal.getName());
 
         return new Profile(
-                customer.fullName,
-                customer.dateOfBirth,
-                customer.phone,
-                customer.email
+                customer.getFullName(),
+                customer.getDateOfBirth(),
+                customer.getPhone(),
+                customer.getEmail()
         );
     }
 
@@ -224,92 +243,5 @@ class ApiController {
                 dateOfBirth,
                 page
         );
-    }
-}
-
-// =============================================================
-// GLOBAL EXCEPTION HANDLING
-// =============================================================
-
-/**
- * Handles application exceptions and returns consistent,
- * meaningful HTTP error responses to the frontend.
- */
-@RestControllerAdvice
-class Errors {
-
-    /**
-     * Handles application-specific HTTP exceptions.
-     */
-    @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, String>> handleStatusException(
-            ResponseStatusException exception) {
-
-        String message = exception.getReason() == null
-                ? "Request failed"
-                : exception.getReason();
-
-        return ResponseEntity
-                .status(exception.getStatusCode())
-                .body(Map.of("message", message));
-    }
-
-    /**
-     * Handles request body validation failures.
-     */
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, String>> handleValidationException(
-            MethodArgumentNotValidException exception) {
-
-        List<String> validationErrors =
-                exception.getBindingResult()
-                        .getFieldErrors()
-                        .stream()
-                        .map(error ->
-                                error.getField()
-                                        + ": "
-                                        + error.getDefaultMessage())
-                        .toList();
-
-        String message = validationErrors.isEmpty()
-                ? "Request validation failed"
-                : String.join("; ", validationErrors);
-
-        return ResponseEntity
-                .badRequest()
-                .body(Map.of("message", message));
-    }
-
-    /**
-     * Handles database constraint violations, including
-     * duplicate registrations and duplicate transactions.
-     */
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<Map<String, String>> handleDatabaseConflict(
-            DataIntegrityViolationException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.CONFLICT)
-                .body(Map.of(
-                        "message",
-                        "Database constraint violation "
-                                + "or duplicate registration"
-                ));
-    }
-
-    /**
-     * Handles database access failures without exposing
-     * internal database information to the customer.
-     */
-    @ExceptionHandler(DataAccessException.class)
-    public ResponseEntity<Map<String, String>> handleDatabaseException(
-            DataAccessException exception) {
-
-        return ResponseEntity
-                .status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of(
-                        "message",
-                        "Database operation failed"
-                ));
     }
 }
