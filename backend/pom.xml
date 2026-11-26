@@ -96,7 +96,7 @@
 
         <plugins>
 
-            <!-- Generate the executable Spring Boot JAR -->
+            <!-- Generate executable Spring Boot Fat JAR -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -119,64 +119,74 @@
             <build>
                 <plugins>
 
-                    <!-- Verify that the React production build exists -->
+                    <!-- Package React frontend with Spring Boot -->
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-enforcer-plugin</artifactId>
-                        <version>3.5.0</version>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
 
                         <executions>
+
                             <execution>
-                                <id>verify-frontend-build</id>
-                                <phase>validate</phase>
-
-                                <goals>
-                                    <goal>enforce</goal>
-                                </goals>
-
-                                <configuration>
-                                    <rules>
-                                        <requireFilesExist>
-                                            <files>
-                                                <file>${frontend.directory}/dist/index.html</file>
-                                            </files>
-
-                                            <message>React production build is missing. Run npm run build inside frontend before packaging the full-stack JAR.</message>
-                                        </requireFilesExist>
-                                    </rules>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-
-                    <!-- Copy React production assets into Spring Boot -->
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-resources-plugin</artifactId>
-
-                        <executions>
-                            <execution>
-                                <id>copy-react-production-build</id>
+                                <id>package-react-frontend</id>
                                 <phase>process-resources</phase>
 
                                 <goals>
-                                    <goal>copy-resources</goal>
+                                    <goal>run</goal>
                                 </goals>
 
                                 <configuration>
+                                    <target>
 
-                                    <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                                        <!-- Resolve frontend directory -->
+                                        <property
+                                            name="frontend.dist"
+                                            location="${frontend.directory}/dist"/>
 
-                                    <resources>
-                                        <resource>
-                                            <directory>${frontend.directory}/dist</directory>
-                                            <filtering>false</filtering>
-                                        </resource>
-                                    </resources>
+                                        <!-- Verify React production build -->
+                                        <available
+                                            file="${frontend.dist}/index.html"
+                                            type="file"
+                                            property="frontend.build.exists"/>
 
+                                        <fail
+                                            unless="frontend.build.exists"
+                                            message="React production build is missing."/>
+
+                                        <!-- Create Spring Boot static directory -->
+                                        <mkdir
+                                            dir="${project.build.outputDirectory}/static"/>
+
+                                        <!-- Copy React production assets -->
+                                        <copy
+                                            todir="${project.build.outputDirectory}/static"
+                                            overwrite="true">
+
+                                            <fileset dir="${frontend.dist}">
+                                                <include name="**/*"/>
+                                            </fileset>
+
+                                        </copy>
+
+                                        <!-- Verify frontend packaging -->
+                                        <available
+                                            file="${project.build.outputDirectory}/static/index.html"
+                                            type="file"
+                                            property="frontend.copy.success"/>
+
+                                        <fail
+                                            unless="frontend.copy.success"
+                                            message="React frontend packaging failed."/>
+
+                                        <echo message="React frontend packaged successfully."/>
+
+                                    </target>
                                 </configuration>
+
                             </execution>
+
                         </executions>
+
                     </plugin>
 
                 </plugins>
