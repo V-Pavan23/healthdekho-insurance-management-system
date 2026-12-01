@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+*.env
 
 # Private configuration overrides
 **/application-secrets.properties
@@ -13,6 +14,10 @@ backend/target/
 # Frontend dependencies and generated build files
 frontend/node_modules/
 frontend/dist/
+
+# Local submission artifacts
+/submission-evidence/
+/*.zip
 
 # Release artifacts and generated JAR files
 release/

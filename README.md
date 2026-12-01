@@ -19,7 +19,7 @@ The implementation covers functional requirements FR-1 through FR-5. Claim manag
 | Database | PostgreSQL |
 | AI Integration | Spring AI 1.1.0 |
 | AI Provider | Amazon Bedrock |
-| AI Model | Amazon Nova Lite |
+| AI Models | Amazon Nova Lite (local) and Anthropic Claude Haiku 4.5 (production) |
 | Frontend | React 19 |
 | API Communication | Axios |
 | Styling | Tailwind CSS and Custom CSS |
@@ -27,7 +27,7 @@ The implementation covers functional requirements FR-1 through FR-5. Claim manag
 | Animations | Motion |
 | Icons | Lucide React |
 | Build Tools | Maven and Vite |
-| Backend Testing | JUnit |
+| Backend Testing | JUnit 5 and Mockito |
 
 ## 3. Functional Requirements
 
@@ -46,7 +46,7 @@ The implementation covers functional requirements FR-1 through FR-5. Claim manag
 - Generate personalized recommendations using Spring AI and Amazon Bedrock.
 - Restrict recommendations to eligible, active and unregistered insurance products.
 - Display recommendation reasons and suitability.
-- Persist recommendation requests and results for auditability.
+- Save recommended products, reasons and suitability in `policy_recommendations`.
 - Support policy registration directly from recommendations.
 
 ### FR-3 — Insurance Policy Registration
@@ -75,7 +75,7 @@ The implementation covers functional requirements FR-1 through FR-5. Claim manag
 - Search by customer name.
 - Search by policy identifier and date of birth.
 - Display matching policy and premium payment information.
-- Support paginated search results.
+- Return up to 20 policies per search results page.
 - Restrict access to policies belonging to the authenticated customer.
 - Display appropriate messages for invalid criteria and unmatched searches.
 
@@ -91,21 +91,17 @@ Spring Security handles authentication and access control. Bean Validation and c
 
 ## 5. Database Design
 
-The application uses seven primary database tables:
+[The PostgreSQL schema](schema%201.sql) defines seven tables:
 
-1. customer
-2. insurance_product
-3. customer_policy
-4. premium_installment
-5. premium_payment
-6. ai_recommendation_request
-7. ai_recommendation_item
+1. `customers`
+2. `insurance_products`
+3. `customer_policies`
+4. `premium_installments`
+5. `premium_payments`
+6. `policy_recommendations`
+7. `insurance_claims`
 
 Primary keys, foreign keys and database constraints maintain relationships and data integrity.
-
-Additional implementation fields support penalty accounting and AI prompt auditability.
-
-Refer to SCHEMA.md for detailed database documentation.
 
 ## 6. Prerequisites
 
@@ -121,49 +117,35 @@ Install the following software:
 
 ## 7. Database Setup
 
-Start the PostgreSQL server and create the application database:
+To match the backend's default local profile, start PostgreSQL and create the database:
 
 ```sql
-CREATE DATABASE healthdekho;
+CREATE DATABASE healthdekho_rds_test;
 ```
 
-Database configuration:
+From the project root, apply [the schema](schema%201.sql) and then import [the instructor-provided dataset](data%201.sql):
 
-| Property | Value |
-|---|---|
-| Host | localhost |
-| Port | 5432 |
-| Database | healthdekho |
-| Username | postgres |
+```powershell
+psql -h localhost -p 5432 -U postgres -d healthdekho_rds_test -v ON_ERROR_STOP=1 -f "schema 1.sql"
+psql -h localhost -p 5432 -U postgres -d healthdekho_rds_test -v ON_ERROR_STOP=1 -f "data 1.sql"
+```
 
-Configure the database password in the backend application.properties file.
-
-Hibernate automatically creates or updates the database tables during application startup.
-
-Sample customers, insurance products, policies, installment schedules and payment records are seeded automatically.
+Set the `DB_PASSWORD` environment variable in the PowerShell session used to start the backend. If you use a PostgreSQL role other than `postgres`, set `DB_USERNAME` and use the same role in the import commands. Hibernate validates the imported schema at startup.
 
 ## 8. Backend Configuration
 
-The backend configuration file is located at:
+[Shared settings](backend/src/main/resources/application.properties) apply to both profiles. [Local settings](backend/src/main/resources/application-local.properties) configure the local PostgreSQL connection. [Production settings](backend/src/main/resources/application-prod.properties) use AWS Secrets Manager for database credentials.
 
-```text
-backend/src/main/resources/application.properties
-```
+| Setting | Local default | Production default | Environment override |
+|---|---|---|---|
+| AWS Region | `ap-south-1` | `ap-south-1` | `AWS_REGION` |
+| AI Provider | Bedrock Converse | Bedrock Converse | |
+| Model Identifier | `apac.amazon.nova-lite-v1:0` | `global.anthropic.claude-haiku-4-5-20251001-v1:0` | `BEDROCK_CONVERSE_MODEL` |
+| Temperature | 0.3 | 0.3 | |
+| Maximum Tokens | 2000 | 2000 | |
+| Backend Port | 8081 | 5000 | `SERVER_PORT` (local), `PORT` (production) |
 
-Amazon Bedrock configuration:
-
-| Property | Value |
-|---|---|
-| AWS Region | ap-south-1 |
-| AI Provider | bedrock-converse |
-| Model Identifier | apac.amazon.nova-lite-v1:0 |
-| Temperature | 0.3 |
-| Maximum Tokens | 2000 |
-| Backend Port | 8081 |
-
-Configure authorized AWS credentials before testing AI recommendations.
-
-Real AWS credentials must not be committed to public repositories or distributed in submission archives. Use environment variables for shared deployments.
+Configure AWS credentials with permission to invoke the selected model before testing live recommendations.
 
 ## 9. Running the Backend
 
@@ -200,19 +182,40 @@ http://localhost:5173
 
 The Vite development proxy forwards API requests to the Spring Boot backend on port 8081.
 
-## 11. Demo Customer Accounts
+## 11. Instructor-Provided Dataset
 
-| Customer | Email | Password |
+The dataset supplied by our instructor in [data 1.sql](data%201.sql) includes the following customers:
+
+| Customer | Email | Address |
 |---|---|---|
-| Aarav Sharma | aarav.sharma@example.com | Demo@123 |
-| Meera Iyer | meera.iyer@example.com | Demo@123 |
-| Rohan Verma | rohan.verma@example.com | Demo@123 |
+| Rahul Sharma | rahul@gmail.com | Delhi |
+| Priya Verma | priya@gmail.com | Noida |
+| Amit Kumar | amit@gmail.com | Gurgaon |
+| Neha Singh | neha@gmail.com | Lucknow |
+| Vikas Mehta | vikas@gmail.com | Jaipur |
 
-These accounts are intended exclusively for local demonstration and functional testing.
+The supplied SQL also includes these insurance products:
+
+| Product Code | Policy Name | Type | Term | Premium |
+|---|---|---|---:|---:|
+| LIFE001 | Secure Life Plan | LIFE | 10 years | Rs. 850 monthly |
+| HEALTH001 | Health Plus Plan | HEALTH | 5 years | Rs. 1,200 monthly |
+| MOTOR001 | Motor Shield Plan | MOTOR | 1 year | Rs. 1,500 monthly |
+| HEALTH002 | Family Health Plan | HEALTH | 5 years | Rs. 2,000 monthly |
+
+Registered policies in the supplied dataset include:
+
+- `HDK-2026-1001` - Rahul Sharma - Health Plus Plan
+- `HDK-2026-1002` - Priya Verma - Secure Life Plan
+- `HDK-2026-1003` - Amit Kumar - Motor Shield Plan
+
+The dataset also includes premium installments, payments, policy recommendations and claim records.
+
+For the local assessment, sign in with any customer email from the table above and the password `admin`. For example, use `rahul@gmail.com` with `admin`. An existing `INSURANCE_ADMIN_PASSWORD` environment variable overrides the local default. The production profile requires a separately configured password.
 
 ## 12. Business Rules
 
-- Policy maturity date is calculated as the policy start date plus the policy term minus one day.
+- Policy maturity date is calculated by adding the product term in years to the policy start date.
 - Premium installment frequency is determined by the selected insurance product.
 - The first premium installment is due on the policy start date.
 - Each installment has a one-calendar-month grace period.
@@ -227,66 +230,41 @@ These accounts are intended exclusively for local demonstration and functional t
 
 ## 13. Testing and Verification
 
-### Backend Unit Tests
+### Backend Automated Tests
 
-Run:
+From the project root, run:
 
 ```powershell
 cd backend
-mvn test
+mvn clean test
 ```
 
-The previous local test execution completed successfully:
+| Test class | Total | Passed | Failures | Errors | Skipped |
+|---|---:|---:|---:|---:|---:|
+| `AiServiceTest` | 18 | 18 | 0 | 0 | 0 |
+| `ApiControllerTest` | 23 | 23 | 0 | 0 | 0 |
+| `PolicyPaymentTest` | 15 | 15 | 0 | 0 | 0 |
+| `PolicySearchTest` | 14 | 14 | 0 | 0 | 0 |
+| `PolicyServiceBusinessTest` | 17 | 17 | 0 | 0 | 0 |
+| `PolicyServiceTest` | 9 | 9 | 0 | 0 | 0 |
+| `SecurityConfigTest` | 17 | 14 | 0 | 0 | 3 |
+| **Total** | **113** | **110** | **0** | **0** | **3** |
 
-- Tests executed: 9
-- Failures: 0
-- Errors: 0
-- Skipped: 0
+The three skipped security tests cover customer status, which is absent from the supplied schema. Maven writes the test results to `backend/target/surefire-reports` and the JaCoCo report to `backend/target/site/jacoco/index.html`.
+
+The suite covers authentication and API routes, recommendation behavior with a mocked AI client, policy registration, installment and payment rules, and policy search. Live PostgreSQL, Amazon Bedrock and browser workflows require separate verification.
 
 ### Frontend Production Build
 
-Run:
+From the project root, run:
 
 ```powershell
 cd frontend
+npm ci
 npm run build
 ```
 
-The frontend production build was completed successfully during development. A final build should be executed after the latest UI changes.
-
-### Functional Verification
-
-| Test Scenario | Result |
-|---|---|
-| Valid customer authentication | Passed |
-| Invalid customer authentication | Passed |
-| Customer dashboard retrieval | Passed |
-| Registered product exclusion | Passed |
-| AI recommendation generation | Passed |
-| AI recommendation persistence | Passed |
-| No eligible recommendation handling | Passed |
-| Policy registration | Passed |
-| Duplicate registration prevention | Passed |
-| Invalid start date validation | Passed |
-| Age eligibility validation | Passed |
-| Premium installment generation | Passed |
-| Partial premium payment | Passed |
-| Full premium payment | Passed |
-| Multiple installment payments | Passed |
-| Duplicate payment prevention | Passed |
-| Overpayment prevention | Passed |
-| Overdue penalty calculation | Passed |
-| Overdue penalty payment recording | Passed |
-| Payment history retrieval | Passed |
-| Policy identifier search | Passed |
-| Customer name search | Passed |
-| Policy identifier and DOB search | Passed |
-| Invalid search criteria | Passed |
-| No matching policy handling | Passed |
-| Customer policy access isolation | Passed |
-| Pagination boundary verification | Passed |
-
-These results represent the local development test scenarios executed during implementation. They do not constitute exhaustive production testing.
+Vite writes the production assets to `frontend/dist`. To include these assets in the Spring Boot JAR, run `mvn -Pfullstack package` from `backend` after building the frontend.
 
 ## 14. User Interface
 
@@ -305,15 +283,13 @@ The frontend provides a responsive insurance customer portal with:
 
 ## 15. Security and Implementation Limitations
 
-- Customer passwords are stored using BCrypt hashing.
+- The backend hashes the configured assessment password with BCrypt at startup.
 - HTTP Basic authentication is used for local demonstration.
 - HTTPS is required for deployment outside localhost.
 - Authentication is maintained in frontend memory, so refreshing the browser requires login again.
 - Premium payments are simulated transaction records; no real money is transferred.
 - AI functionality depends on valid AWS credentials and Amazon Bedrock availability.
-- Hibernate automatic schema updates are intended for development and demonstration.
 - Payment summaries may include overdue penalties, while scheduled premium progress excludes amounts above scheduled installment values.
-- Pagination boundaries have been tested, but multiple populated result pages have not been verified.
 - Claim management is excluded from the current implementation.
 
 ## 16. Project Conclusion

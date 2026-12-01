@@ -5,10 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.Table;
-
-import org.hibernate.annotations.Check;
 
 import java.math.BigDecimal;
 
@@ -16,21 +13,12 @@ import java.math.BigDecimal;
  * Represents an insurance product available in the
  * HealthDekho insurance product catalog.
  *
- * Stores policy terms, premium details, coverage amount
- * and customer age eligibility requirements.
+ * Maps to the shared AWS RDS insurance_products table.
+ * Policy duration is stored in years in the database
+ * and converted to months for application business logic.
  */
 @Entity
-@Table(
-        name = "insurance_product",
-        indexes = @Index(columnList = "active")
-)
-@Check(
-        constraints = "premium_amount > 0 "
-                + "AND sum_insured > 0 "
-                + "AND term_months > 0 "
-                + "AND min_entry_age >= 0 "
-                + "AND max_entry_age >= min_entry_age"
-)
+@Table(name = "insurance_products")
 public class Product {
 
     @Id
@@ -38,31 +26,65 @@ public class Product {
     @Column(name = "product_id")
     private Long id;
 
-    @Column(unique = true, nullable = false)
+    @Column(
+            name = "product_code",
+            length = 30,
+            unique = true,
+            nullable = false
+    )
     private String productCode;
 
-    @Column(nullable = false)
+    @Column(
+            name = "policy_name",
+            length = 150,
+            nullable = false
+    )
     private String policyName;
 
-    @Column(nullable = false)
+    @Column(
+            name = "policy_type",
+            length = 50,
+            nullable = false
+    )
     private String policyType;
 
-    @Column(nullable = false)
-    private String premiumFrequency;
+    @Column(
+            name = "policy_term_years",
+            nullable = false
+    )
+    private int policyTermYears;
 
-    private int termMonths;
-
-    private int minEntryAge;
-
-    private int maxEntryAge;
-
-    @Column(precision = 19, scale = 2, nullable = false)
-    private BigDecimal premiumAmount;
-
-    @Column(precision = 19, scale = 2, nullable = false)
+    @Column(
+            name = "sum_insured",
+            precision = 15,
+            scale = 2,
+            nullable = false
+    )
     private BigDecimal sumInsured;
 
-    private boolean active;
+    @Column(
+            name = "premium_frequency",
+            length = 20,
+            nullable = false
+    )
+    private String premiumFrequency;
+
+    @Column(
+            name = "premium_amount",
+            precision = 15,
+            scale = 2,
+            nullable = false
+    )
+    private BigDecimal premiumAmount;
+
+    @Column(name = "min_entry_age")
+    private Integer minEntryAge = 18;
+
+    @Column(name = "max_entry_age")
+    private Integer maxEntryAge = 65;
+
+    @Column(name = "active")
+    private Boolean active = true;
 
     /**
      * Default constructor required by JPA.
@@ -104,44 +126,42 @@ public class Product {
         this.policyType = policyType;
     }
 
-    public String getPremiumFrequency() {
-        return premiumFrequency;
+    public int getPolicyTermYears() {
+        return policyTermYears;
     }
 
-    public void setPremiumFrequency(String premiumFrequency) {
-        this.premiumFrequency = premiumFrequency;
+    public void setPolicyTermYears(int policyTermYears) {
+
+        if (policyTermYears <= 0) {
+            throw new IllegalArgumentException(
+                    "Policy term must be greater than zero"
+            );
+        }
+
+        this.policyTermYears = policyTermYears;
     }
 
+    /**
+     * Converts the database policy duration from years
+     * to months for existing application functionality.
+     */
     public int getTermMonths() {
-        return termMonths;
+        return Math.multiplyExact(policyTermYears, 12);
     }
 
+    /**
+     * Converts application policy duration from months
+     * to years before database persistence.
+     */
     public void setTermMonths(int termMonths) {
-        this.termMonths = termMonths;
-    }
 
-    public int getMinEntryAge() {
-        return minEntryAge;
-    }
+        if (termMonths <= 0 || termMonths % 12 != 0) {
+            throw new IllegalArgumentException(
+                    "Policy term must be a positive whole number of years"
+            );
+        }
 
-    public void setMinEntryAge(int minEntryAge) {
-        this.minEntryAge = minEntryAge;
-    }
-
-    public int getMaxEntryAge() {
-        return maxEntryAge;
-    }
-
-    public void setMaxEntryAge(int maxEntryAge) {
-        this.maxEntryAge = maxEntryAge;
-    }
-
-    public BigDecimal getPremiumAmount() {
-        return premiumAmount;
-    }
-
-    public void setPremiumAmount(BigDecimal premiumAmount) {
-        this.premiumAmount = premiumAmount;
+        this.policyTermYears = termMonths / 12;
     }
 
     public BigDecimal getSumInsured() {
@@ -152,11 +172,43 @@ public class Product {
         this.sumInsured = sumInsured;
     }
 
+    public String getPremiumFrequency() {
+        return premiumFrequency;
+    }
+
+    public void setPremiumFrequency(String premiumFrequency) {
+        this.premiumFrequency = premiumFrequency;
+    }
+
+    public BigDecimal getPremiumAmount() {
+        return premiumAmount;
+    }
+
+    public void setPremiumAmount(BigDecimal premiumAmount) {
+        this.premiumAmount = premiumAmount;
+    }
+
+    public int getMinEntryAge() {
+        return minEntryAge != null ? minEntryAge : 18;
+    }
+
+    public void setMinEntryAge(int minEntryAge) {
+        this.minEntryAge = minEntryAge;
+    }
+
+    public int getMaxEntryAge() {
+        return maxEntryAge != null ? maxEntryAge : 65;
+    }
+
+    public void setMaxEntryAge(int maxEntryAge) {
+        this.maxEntryAge = maxEntryAge;
+    }
+
     public boolean isActive() {
-        return active;
+        return Boolean.TRUE.equals(active);
     }
 
     public void setActive(boolean active) {
         this.active = active;
     }
-}
+}   

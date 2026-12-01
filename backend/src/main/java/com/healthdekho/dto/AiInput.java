@@ -13,15 +13,18 @@ import java.time.LocalDate;
  * Contains the customer's date of birth, insurance goals,
  * preferred policy duration and preferred insurance type.
  *
- * Applies Bean Validation to customer-provided preferences
- * before processing them in the AI integration layer.
+ * Applies Bean Validation according to the shared
+ * AWS RDS database constraints.
  */
 public record AiInput(
 
         @PastOrPresent
         LocalDate dateOfBirth,
 
-        @Size(max = 2000)
+        @Size(
+                max = 500,
+                message = "Insurance goals cannot exceed 500 characters"
+        )
         String insuranceGoals,
 
         @Positive

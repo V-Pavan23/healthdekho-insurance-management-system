@@ -24,8 +24,8 @@ public interface Items
      * @param customerId unique customer ID
      * @return an Optional containing the recommendation item
      */
-    Optional<RecommendationItem> findByIdAndRequestCustomerId(
-            Long recommendationItemId,
-            Long customerId
-    );
+  Optional<RecommendationItem> findByIdAndCustomerId(
+        Long recommendationItemId,
+        Long customerId
+   );
 }

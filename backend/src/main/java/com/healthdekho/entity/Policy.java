@@ -5,40 +5,31 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-
-import org.hibernate.annotations.Check;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 /**
  * Represents an insurance policy registered by a customer.
  *
- * Stores customer and product relationships, policy dates,
- * premium details, coverage amount and policy status.
+ * Maps to the customer_policies table in the shared
+ * AWS RDS PostgreSQL database.
  */
 @Entity
 @Table(
-        name = "customer_policy",
+        name = "customer_policies",
         uniqueConstraints = @UniqueConstraint(
+                name = "uk_customer_product",
                 columnNames = {"customer_id", "product_id"}
-        ),
-        indexes = {
-                @Index(columnList = "status"),
-                @Index(columnList = "customer_id")
-        }
-)
-@Check(
-        constraints = "maturity_date >= start_date "
-                + "AND premium_amount > 0 "
-                + "AND sum_insured > 0 "
-                + "AND total_premium_payable > 0"
+        )
 )
 public class Policy {
 
@@ -47,7 +38,12 @@ public class Policy {
     @Column(name = "policy_id")
     private Long id;
 
-    @Column(unique = true, nullable = false)
+    @Column(
+            name = "policy_number",
+            length = 40,
+            unique = true,
+            nullable = false
+    )
     private String policyNumber;
 
     /**
@@ -64,34 +60,83 @@ public class Policy {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Column(nullable = false)
+    @Column(name = "policy_start_date", nullable = false)
     private LocalDate startDate;
 
-    @Column(nullable = false)
+    @Column(name = "policy_maturity_date", nullable = false)
     private LocalDate maturityDate;
 
-    @Column(nullable = false)
+    @Column(name = "policy_term_years", nullable = false)
+    private int policyTermYears;
+
+    @Column(
+            name = "premium_frequency",
+            length = 20,
+            nullable = false
+    )
     private String premiumFrequency;
 
-    @Column(precision = 19, scale = 2, nullable = false)
+    @Column(
+            name = "premium_amount",
+            precision = 15,
+            scale = 2,
+            nullable = false
+    )
     private BigDecimal premiumAmount;
 
-    @Column(precision = 19, scale = 2, nullable = false)
+    @Column(
+            name = "sum_insured",
+            precision = 15,
+            scale = 2,
+            nullable = false
+    )
     private BigDecimal sumInsured;
 
-    @Column(precision = 19, scale = 2, nullable = false)
+    @Column(
+            name = "total_premium_payable",
+            precision = 15,
+            scale = 2,
+            nullable = false
+    )
     private BigDecimal totalPremiumPayable;
 
-    @Column(nullable = false)
-    private String status;
+    @Column(name = "policy_status", length = 20)
+    private String status = "ACTIVE";
 
-    @Column(nullable = false)
-    private Instant createdAt = Instant.now();
+    @Column(name = "created_at")
+    private LocalDateTime createdAt =
+            LocalDateTime.now(ZoneOffset.UTC);
 
     /**
      * Default constructor required by JPA.
      */
     public Policy() {
+    }
+
+    /**
+     * Ensures mandatory policy information is populated
+     * before inserting a new customer policy.
+     */
+    @PrePersist
+    private void beforeInsert() {
+
+        if (policyTermYears <= 0 && product != null) {
+            policyTermYears = product.getPolicyTermYears();
+        }
+
+        if (policyTermYears <= 0) {
+            throw new IllegalStateException(
+                    "Policy term must be greater than zero"
+            );
+        }
+
+        if (status == null) {
+            status = "ACTIVE";
+        }
+
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now(ZoneOffset.UTC);
+        }
     }
 
     // Getters and setters
@@ -125,7 +170,12 @@ public class Policy {
     }
 
     public void setProduct(Product product) {
+
         this.product = product;
+
+        if (product != null) {
+            this.policyTermYears = product.getPolicyTermYears();
+        }
     }
 
     public LocalDate getStartDate() {
@@ -142,6 +192,40 @@ public class Policy {
 
     public void setMaturityDate(LocalDate maturityDate) {
         this.maturityDate = maturityDate;
+    }
+
+    public int getPolicyTermYears() {
+        return policyTermYears;
+    }
+
+    public void setPolicyTermYears(int policyTermYears) {
+
+        if (policyTermYears <= 0) {
+            throw new IllegalArgumentException(
+                    "Policy term must be greater than zero"
+            );
+        }
+
+        this.policyTermYears = policyTermYears;
+    }
+
+    /**
+     * Converts the stored policy duration into months
+     * for application calculations.
+     */
+    public int getTermMonths() {
+        return Math.multiplyExact(policyTermYears, 12);
+    }
+
+    public void setTermMonths(int termMonths) {
+
+        if (termMonths <= 0 || termMonths % 12 != 0) {
+            throw new IllegalArgumentException(
+                    "Policy term must be a positive whole number of years"
+            );
+        }
+
+        this.policyTermYears = termMonths / 12;
     }
 
     public String getPremiumFrequency() {
@@ -186,11 +270,24 @@ public class Policy {
         this.status = status;
     }
 
+    /**
+     * Preserves the existing Instant-based application interface
+     * while storing a PostgreSQL timestamp without time zone.
+     */
     public Instant getCreatedAt() {
-        return createdAt;
+
+        return createdAt == null
+                ? null
+                : createdAt.toInstant(ZoneOffset.UTC);
     }
 
     public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
+
+        this.createdAt = createdAt == null
+                ? null
+                : LocalDateTime.ofInstant(
+                        createdAt,
+                        ZoneOffset.UTC
+                );
     }
 }

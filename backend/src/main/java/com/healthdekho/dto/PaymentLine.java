@@ -11,7 +11,7 @@ import java.math.BigDecimal;
  * installment payment within a premium payment request.
  *
  * Validates the installment identifier and payment amount
- * before processing the payment in the service layer.
+ * according to the shared RDS database constraints.
  */
 public record PaymentLine(
 
@@ -19,8 +19,15 @@ public record PaymentLine(
         Long installmentId,
 
         @NotNull
-        @DecimalMin("0.01")
-        @Digits(integer = 17, fraction = 2)
+        @DecimalMin(
+                value = "0.01",
+                message = "Payment amount must be at least 0.01"
+        )
+        @Digits(
+                integer = 13,
+                fraction = 2,
+                message = "Payment amount exceeds the allowed precision"
+        )
         BigDecimal amount
 
 ) {

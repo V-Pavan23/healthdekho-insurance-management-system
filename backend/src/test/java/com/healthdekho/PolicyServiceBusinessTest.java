@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -361,122 +362,193 @@ class PolicyServiceBusinessTest {
     }
 
     // FR3: Reject an invalid policy term.
-    @Test
-    void shouldRejectInvalidPolicyTerm() {
+  // FR3: Reject a non-positive policy term.
+@Test
+void shouldRejectInvalidPolicyTerm() {
 
-        prepareEligibleCustomer();
+    prepareEligibleCustomer();
 
-        when(product.getPremiumFrequency())
-                .thenReturn("QUARTERLY");
+    when(product.getPremiumFrequency())
+            .thenReturn("QUARTERLY");
 
-        when(product.getTermMonths()).thenReturn(10);
+    when(product.getTermMonths())
+            .thenReturn(0);
 
-        Registration registration = new Registration(
-                10L,
-                LocalDate.now(),
-                null
-        );
+    Registration registration = new Registration(
+            10L,
+            LocalDate.now(),
+            null
+    );
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> service.register(customer, registration)
-        );
+    ResponseStatusException exception = assertThrows(
+            ResponseStatusException.class,
+            () -> service.register(customer, registration)
+    );
 
-        assertEquals(
-                "Invalid product terms",
-                exception.getReason()
-        );
+    assertEquals(
+            "Invalid product terms",
+            exception.getReason()
+    );
 
-        verify(policies, never()).save(any(Policy.class));
-    }
+    verify(policies, never()).save(any(Policy.class));
+
+    verifyNoInteractions(installments);
+}
+
+   
 
     // FR3: Register a valid policy and generate installments.
-    @Test
-    void shouldRegisterPolicyAndGenerateInstallments() {
+    // FR3: Register a valid policy and generate installments.
+@Test
+void shouldRegisterPolicyAndGenerateInstallments() {
 
-        prepareEligibleCustomer();
+    prepareEligibleCustomer();
 
-        when(product.getPremiumFrequency())
-                .thenReturn("QUARTERLY");
+    when(product.getPremiumFrequency())
+            .thenReturn("QUARTERLY");
 
-        when(product.getTermMonths()).thenReturn(12);
+    when(product.getPolicyTermYears())
+            .thenReturn(1);
 
-        when(product.getPremiumAmount())
-                .thenReturn(new BigDecimal("7500.00"));
+    when(product.getTermMonths())
+            .thenReturn(12);
 
-        when(product.getSumInsured())
-                .thenReturn(new BigDecimal("1500000.00"));
+    when(product.getPremiumAmount())
+            .thenReturn(new BigDecimal("7500.00"));
 
-        LocalDate startDate = LocalDate.now();
+    when(product.getSumInsured())
+            .thenReturn(new BigDecimal("1500000.00"));
 
-        Registration registration = new Registration(
-                10L,
-                startDate,
-                null
-        );
+    LocalDate startDate = LocalDate.now();
 
-        Policy policy = service.register(
-                customer,
-                registration
-        );
+    Registration registration = new Registration(
+            10L,
+            startDate,
+            null
+    );
 
-        assertNotNull(policy.getPolicyNumber());
+    Policy policy = service.register(
+            customer,
+            registration
+    );
 
-        assertTrue(
-                policy.getPolicyNumber().startsWith("HDP-")
-        );
+    // Verify the generated policy number.
+    assertNotNull(policy.getPolicyNumber());
 
-        assertEquals("ACTIVE", policy.getStatus());
+    assertTrue(
+            policy.getPolicyNumber().startsWith("HDP-")
+    );
 
-        assertEquals(startDate, policy.getStartDate());
+    assertTrue(
+            policy.getPolicyNumber().length() <= 40
+    );
+
+    // Verify policy status and stored duration.
+    assertEquals("ACTIVE", policy.getStatus());
+
+    assertEquals(1, policy.getPolicyTermYears());
+
+    assertEquals(12, policy.getTermMonths());
+
+    // Verify policy start and maturity dates.
+    assertEquals(
+            startDate,
+            policy.getStartDate()
+    );
+
+    assertEquals(
+            startDate.plusYears(1),
+            policy.getMaturityDate()
+    );
+
+    // Verify the stored premium and coverage.
+    assertEquals(
+            new BigDecimal("7500.00"),
+            policy.getPremiumAmount()
+    );
+
+    assertEquals(
+            new BigDecimal("1500000.00"),
+            policy.getSumInsured()
+    );
+
+    assertEquals(
+            "QUARTERLY",
+            policy.getPremiumFrequency()
+    );
+
+    assertEquals(
+            new BigDecimal("30000.00"),
+            policy.getTotalPremiumPayable()
+    );
+
+    assertSame(customer, policy.getCustomer());
+
+    assertSame(product, policy.getProduct());
+
+    verify(policies).save(policy);
+
+    // Capture generated premium installments.
+    ArgumentCaptor<Installment> captor =
+            ArgumentCaptor.forClass(Installment.class);
+
+    verify(installments, times(4))
+            .save(captor.capture());
+
+    List<Installment> schedule =
+            captor.getAllValues();
+
+    assertEquals(4, schedule.size());
+
+    // Verify the complete quarterly installment schedule.
+    for (int index = 0; index < schedule.size(); index++) {
+
+        Installment installment = schedule.get(index);
 
         assertEquals(
-                startDate.plusMonths(12).minusDays(1),
-                policy.getMaturityDate()
+                index + 1,
+                installment.getInstallmentNumber()
         );
 
         assertEquals(
-                new BigDecimal("30000.00"),
-                policy.getTotalPremiumPayable()
+                startDate.plusMonths(index * 3L),
+                installment.getDueDate()
         );
 
-        verify(policies).save(policy);
+        assertEquals(
+                installment.getDueDate().plusMonths(1),
+                installment.getGracePeriodEndDate()
+        );
 
-        ArgumentCaptor<Installment> captor =
-                ArgumentCaptor.forClass(Installment.class);
+        assertEquals(
+                new BigDecimal("7500.00"),
+                installment.getScheduledAmount()
+        );
 
-        verify(installments, times(4))
-                .save(captor.capture());
+        assertEquals(
+                0,
+                installment.getPaidAmount().signum()
+        );
 
-        List<Installment> schedule = captor.getAllValues();
+        assertEquals(
+                0,
+                installment.getPenalty().signum()
+        );
 
-        for (int index = 0; index < schedule.size(); index++) {
+        assertEquals(
+                "PENDING",
+                installment.getPaymentStatus()
+        );
 
-            Installment installment = schedule.get(index);
-
-            assertEquals(
-                    index + 1,
-                    installment.getInstallmentNumber()
-            );
-
-            assertEquals(
-                    startDate.plusMonths(index * 3L),
-                    installment.getDueDate()
-            );
-
-            assertEquals(
-                    installment.getDueDate().plusMonths(1),
-                    installment.getGracePeriodEndDate()
-            );
-
-            assertEquals(
-                    new BigDecimal("7500.00"),
-                    installment.getScheduledAmount()
-            );
-
-            assertSame(policy, installment.getPolicy());
-        }
+        assertSame(
+                policy,
+                installment.getPolicy()
+        );
     }
+}
+
+
+
 
     // FR1/FR5: Retrieve only a policy owned by the customer.
     @Test
@@ -520,6 +592,27 @@ class PolicyServiceBusinessTest {
                 "Policy not found",
                 exception.getReason()
         );
+    }
+
+    @Test
+    void shouldRejectRecommendationFromAnotherCustomer() {
+        prepareEligibleCustomer();
+        when(product.getPremiumFrequency()).thenReturn("QUARTERLY");
+        when(product.getPolicyTermYears()).thenReturn(1);
+        when(product.getTermMonths()).thenReturn(12);
+        when(product.getPremiumAmount()).thenReturn(new BigDecimal("7500.00"));
+        when(product.getSumInsured()).thenReturn(new BigDecimal("1500000.00"));
+        when(items.findByIdAndCustomerId(90L, 1L)).thenReturn(Optional.empty());
+
+        Registration registration = new Registration(10L, LocalDate.now(), 90L);
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.register(customer, registration)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("Invalid recommendation", exception.getReason());
+        verify(items).findByIdAndCustomerId(90L, 1L);
     }
 
     // Shared setup for active insurance products.

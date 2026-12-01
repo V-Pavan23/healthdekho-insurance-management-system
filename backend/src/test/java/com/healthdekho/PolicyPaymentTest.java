@@ -1,4 +1,3 @@
-
 package com.healthdekho;
 
 import com.healthdekho.dto.Detail;
@@ -40,6 +39,14 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * Unit tests for premium payment processing.
+ *
+ * Validates payment methods, installment ownership,
+ * duplicate transactions, partial payments, overdue
+ * penalties and payment allocation according to
+ * the shared RDS database schema.
+ */
 @ExtendWith(MockitoExtension.class)
 class PolicyPaymentTest {
 
@@ -120,6 +127,7 @@ class PolicyPaymentTest {
 
         Installment installment = new Installment();
 
+        installment.setId(1L);
         installment.setPolicy(anotherPolicy);
 
         when(installments.locked(1L))
@@ -158,7 +166,8 @@ class PolicyPaymentTest {
                 "Payment request already processed"
         );
 
-        verify(payments, never()).save(any(Payment.class));
+        verify(payments, never())
+                .save(any(Payment.class));
 
         assertEquals(
                 BigDecimal.ZERO,
@@ -186,7 +195,8 @@ class PolicyPaymentTest {
                 "Payment exceeds outstanding or is invalid"
         );
 
-        verify(payments, never()).save(any(Payment.class));
+        verify(payments, never())
+                .save(any(Payment.class));
     }
 
     // PAY-06: Reject negative payment amounts.
@@ -209,7 +219,8 @@ class PolicyPaymentTest {
                 "Payment exceeds outstanding or is invalid"
         );
 
-        verify(payments, never()).save(any(Payment.class));
+        verify(payments, never())
+                .save(any(Payment.class));
     }
 
     // PAY-07: Prevent payments exceeding outstanding balance.
@@ -232,7 +243,8 @@ class PolicyPaymentTest {
                 "Payment exceeds outstanding or is invalid"
         );
 
-        verify(payments, never()).save(any(Payment.class));
+        verify(payments, never())
+                .save(any(Payment.class));
 
         assertEquals(
                 BigDecimal.ZERO,
@@ -240,7 +252,7 @@ class PolicyPaymentTest {
         );
     }
 
-    // PAY-08: Process a valid partial payment.
+    // PAY-08: Process a valid partial premium payment.
     @Test
     void shouldProcessPartialPayment() {
 
@@ -279,12 +291,17 @@ class PolicyPaymentTest {
 
         assertEquals(
                 new BigDecimal("500.00"),
-                payment.getAmountPaid()
+                payment.getPremiumPaid()
         );
 
         assertEquals(
                 0,
-                payment.getPenaltyAmount().signum()
+                payment.getPenaltyPaid().signum()
+        );
+
+        assertEquals(
+                new BigDecimal("500.00"),
+                payment.getAmountPaid()
         );
 
         assertEquals(
@@ -292,9 +309,46 @@ class PolicyPaymentTest {
                 payment.getTransactionReference()
         );
 
-        assertEquals("UPI", payment.getPaymentMethod());
+        assertEquals(
+                "UPI",
+                payment.getPaymentMethod()
+        );
 
-        assertSame(installment, payment.getInstallment());
+        assertSame(
+                installment,
+                payment.getInstallment()
+        );
+    }
+
+    @Test
+    void shouldProcessTwoInstallmentsInOneRequest() {
+        Policy policy = createPolicy();
+        LocalDate dueDate = LocalDate.now().plusDays(10);
+        Installment first = createInstallment(policy, dueDate);
+        Installment second = createInstallment(policy, dueDate.plusMonths(1));
+        second.setId(2L);
+        second.setInstallmentNumber(2);
+        preparePaymentDetails(policy, first);
+        when(installments.locked(2L)).thenReturn(Optional.of(second));
+        when(installments.findByPolicyIdOrderByInstallmentNumber(100L))
+                .thenReturn(List.of(first, second));
+
+        Detail detail = service.pay(policy, new PaymentRequest(
+                REQUEST_ID,
+                List.of(new PaymentLine(2L, new BigDecimal("200.00")),
+                        new PaymentLine(1L, new BigDecimal("100.00"))),
+                "UPI"
+        ));
+
+        assertEquals(2, detail.installments().size());
+        assertEquals(new BigDecimal("100.00"), first.getPaidAmount());
+        assertEquals(new BigDecimal("200.00"), second.getPaidAmount());
+        verify(payments).save(argThat(payment ->
+                payment.getInstallment() == first
+                        && payment.getTransactionReference().equals("TXN-" + REQUEST_ID + "-1")));
+        verify(payments).save(argThat(payment ->
+                payment.getInstallment() == second
+                        && payment.getTransactionReference().equals("TXN-" + REQUEST_ID + "-2")));
     }
 
     // PAY-09: Process complete premium settlement.
@@ -336,6 +390,16 @@ class PolicyPaymentTest {
 
         assertEquals(
                 new BigDecimal("1250.00"),
+                payment.getPremiumPaid()
+        );
+
+        assertEquals(
+                0,
+                payment.getPenaltyPaid().signum()
+        );
+
+        assertEquals(
+                new BigDecimal("1250.00"),
                 payment.getAmountPaid()
         );
     }
@@ -364,6 +428,11 @@ class PolicyPaymentTest {
         );
 
         assertEquals(
+                new BigDecimal("500.00"),
+                installment.getPaidAmount()
+        );
+
+        assertEquals(
                 new BigDecimal("875.00"),
                 PolicyService.outstanding(installment)
         );
@@ -376,8 +445,22 @@ class PolicyPaymentTest {
         Payment payment = capturePayment();
 
         assertEquals(
+                new BigDecimal("375.00"),
+                payment.getPremiumPaid()
+        );
+
+        assertEquals(
                 new BigDecimal("125.00"),
-                payment.getPenaltyAmount()
+                payment.getPenaltyPaid()
+        );
+
+        assertEquals(
+                new BigDecimal("500.00"),
+                payment.getAmountPaid()
+        );
+
+        assertTrue(
+                payment.getPremiumPaid().signum() > 0
         );
     }
 
@@ -419,10 +502,195 @@ class PolicyPaymentTest {
                 installment.getPaymentStatus()
         );
 
-        verify(payments).save(any(Payment.class));
+        Payment payment = capturePayment();
+
+        assertEquals(
+                new BigDecimal("1250.00"),
+                payment.getPremiumPaid()
+        );
+
+        assertEquals(
+                new BigDecimal("125.00"),
+                payment.getPenaltyPaid()
+        );
+
+        assertEquals(
+                new BigDecimal("1375.00"),
+                payment.getAmountPaid()
+        );
     }
 
-    // Shared policy test data.
+    // PAY-12: Preserve positive premium during a small overdue payment.
+    @Test
+    void shouldPreservePositivePremiumDuringPenaltyPayment() {
+
+        Policy policy = createPolicy();
+
+        Installment installment = createInstallment(
+                policy,
+                LocalDate.now().minusDays(1)
+        );
+
+        preparePaymentDetails(policy, installment);
+
+        service.pay(
+                policy,
+                createRequest("50.00")
+        );
+
+        Payment payment = capturePayment();
+
+        assertEquals(
+                new BigDecimal("0.01"),
+                payment.getPremiumPaid()
+        );
+
+        assertEquals(
+                new BigDecimal("49.99"),
+                payment.getPenaltyPaid()
+        );
+
+        assertEquals(
+                new BigDecimal("50.00"),
+                payment.getAmountPaid()
+        );
+
+        assertEquals(
+                new BigDecimal("1325.00"),
+                PolicyService.outstanding(installment)
+        );
+    }
+
+    // PAY-13: Account for previously paid premium and penalty.
+    @Test
+    void shouldAccountForExistingPaymentHistory() {
+
+        Policy policy = createPolicy();
+
+        Installment installment = createInstallment(
+                policy,
+                LocalDate.now().minusDays(1)
+        );
+
+        installment.setPenalty(
+                new BigDecimal("125.00")
+        );
+
+        installment.setPaidAmount(
+                new BigDecimal("500.00")
+        );
+
+        Payment previousPayment = new Payment();
+
+        previousPayment.setInstallment(installment);
+
+        previousPayment.setPremiumPaid(
+                new BigDecimal("375.00")
+        );
+
+        previousPayment.setPenaltyPaid(
+                new BigDecimal("125.00")
+        );
+
+        preparePaymentDetails(policy, installment);
+
+        when(payments
+                .findByInstallmentPolicyIdOrderByCreatedAtDesc(100L))
+                .thenReturn(List.of(previousPayment));
+
+        service.pay(
+                policy,
+                createRequest("875.00")
+        );
+
+        Payment payment = capturePayment();
+
+        assertEquals(
+                new BigDecimal("875.00"),
+                payment.getPremiumPaid()
+        );
+
+        assertEquals(
+                0,
+                payment.getPenaltyPaid().signum()
+        );
+
+        assertEquals(
+                new BigDecimal("1375.00"),
+                installment.getPaidAmount()
+        );
+
+        assertEquals(
+                0,
+                PolicyService.outstanding(installment).signum()
+        );
+
+        assertEquals(
+                "PAID",
+                installment.getPaymentStatus()
+        );
+    }
+
+    // PAY-14: Reject a penalty-only payment prohibited by the schema.
+    @Test
+    void shouldRejectPenaltyOnlyPayment() {
+
+        Policy policy = createPolicy();
+
+        Installment installment = createInstallment(
+                policy,
+                LocalDate.now().minusDays(1)
+        );
+
+        installment.setPaidAmount(
+                new BigDecimal("1250.00")
+        );
+
+        installment.setPenalty(
+                new BigDecimal("125.00")
+        );
+
+        Payment previousPayment = new Payment();
+
+        previousPayment.setInstallment(installment);
+
+        previousPayment.setPremiumPaid(
+                new BigDecimal("1250.00")
+        );
+
+        previousPayment.setPenaltyPaid(
+                BigDecimal.ZERO
+        );
+
+        when(installments.locked(1L))
+                .thenReturn(Optional.of(installment));
+
+        when(payments
+                .findByInstallmentPolicyIdOrderByCreatedAtDesc(100L))
+                .thenReturn(List.of(previousPayment));
+
+        assertInvalidPayment(
+                policy,
+                createRequest("125.00"),
+                "Payment cannot be allocated to premium and penalty"
+        );
+
+        verify(payments, never())
+                .save(any(Payment.class));
+
+        assertEquals(
+                new BigDecimal("1250.00"),
+                installment.getPaidAmount()
+        );
+    }
+
+    // =========================================================
+    // SHARED TEST HELPER METHODS
+    // =========================================================
+
+    /**
+     * Creates a policy with a test identifier.
+     */
     private Policy createPolicy() {
 
         Policy policy = mock(Policy.class);
@@ -432,7 +700,9 @@ class PolicyPaymentTest {
         return policy;
     }
 
-    // Shared installment test data.
+    /**
+     * Creates an installment with the required test values.
+     */
     private Installment createInstallment(
             Policy policy,
             LocalDate gracePeriodEndDate
@@ -440,6 +710,7 @@ class PolicyPaymentTest {
 
         Installment installment = new Installment();
 
+        installment.setId(1L);
         installment.setPolicy(policy);
         installment.setInstallmentNumber(1);
 
@@ -463,29 +734,36 @@ class PolicyPaymentTest {
         return installment;
     }
 
-    // Shared payment request.
+    /**
+     * Creates a payment request with the supplied amount.
+     */
     private PaymentRequest createRequest(String amount) {
 
         PaymentLine line = mock(PaymentLine.class);
 
-        when(line.installmentId()).thenReturn(1L);
+        lenient().when(line.installmentId())
+                .thenReturn(1L);
 
         lenient().when(line.amount())
                 .thenReturn(new BigDecimal(amount));
 
         PaymentRequest request = mock(PaymentRequest.class);
 
-        when(request.paymentMethod()).thenReturn("UPI");
+        when(request.paymentMethod())
+                .thenReturn("UPI");
 
         lenient().when(request.requestId())
                 .thenReturn(REQUEST_ID);
 
-        when(request.lines()).thenReturn(List.of(line));
+        when(request.lines())
+                .thenReturn(List.of(line));
 
         return request;
     }
 
-    // Prepare repository responses for successful payments.
+    /**
+     * Prepares repository responses for successful payments.
+     */
     private void preparePaymentDetails(
             Policy policy,
             Installment installment
@@ -494,8 +772,11 @@ class PolicyPaymentTest {
         Customer customer = mock(Customer.class);
         Product product = mock(Product.class);
 
-        when(policy.getCustomer()).thenReturn(customer);
-        when(policy.getProduct()).thenReturn(product);
+        when(policy.getCustomer())
+                .thenReturn(customer);
+
+        lenient().when(policy.getProduct())
+                .thenReturn(product);
 
         when(installments.locked(1L))
                 .thenReturn(Optional.of(installment));
@@ -509,7 +790,9 @@ class PolicyPaymentTest {
                 .thenReturn(List.of());
     }
 
-    // Capture the generated payment transaction.
+    /**
+     * Captures the generated payment transaction.
+     */
     private Payment capturePayment() {
 
         ArgumentCaptor<Payment> captor =
@@ -520,13 +803,17 @@ class PolicyPaymentTest {
         return captor.getValue();
     }
 
-    // Expected transaction reference.
+    /**
+     * Returns the expected transaction reference.
+     */
     private String transactionReference() {
 
         return "TXN-" + REQUEST_ID + "-1";
     }
 
-    // Shared payment validation assertion.
+    /**
+     * Verifies invalid payment requests and error messages.
+     */
     private void assertInvalidPayment(
             Policy policy,
             PaymentRequest request,

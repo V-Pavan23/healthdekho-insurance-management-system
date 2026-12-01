@@ -25,14 +25,16 @@
     <properties>
         <java.version>21</java.version>
         <spring-ai.version>1.1.0</spring-ai.version>
+        <aws-sdk.version>2.36.3</aws-sdk.version>
         <jacoco.version>0.8.13</jacoco.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <frontend.directory>${project.basedir}/../frontend</frontend.directory>
     </properties>
 
-    <!-- Spring AI dependency version management -->
+    <!-- Spring AI and AWS SDK dependency management -->
     <dependencyManagement>
         <dependencies>
+
             <dependency>
                 <groupId>org.springframework.ai</groupId>
                 <artifactId>spring-ai-bom</artifactId>
@@ -40,6 +42,15 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${aws-sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
         </dependencies>
     </dependencyManagement>
 
@@ -73,6 +84,12 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-model-bedrock-converse</artifactId>
+        </dependency>
+
+        <!-- AWS Secrets Manager -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>secretsmanager</artifactId>
         </dependency>
 
         <!-- PostgreSQL database driver -->
@@ -116,7 +133,6 @@
 
                 <executions>
 
-                    <!-- Attach coverage agent before tests -->
                     <execution>
                         <id>prepare-agent</id>
                         <goals>
@@ -124,7 +140,6 @@
                         </goals>
                     </execution>
 
-                    <!-- Generate coverage report after tests -->
                     <execution>
                         <id>generate-report</id>
                         <phase>test</phase>

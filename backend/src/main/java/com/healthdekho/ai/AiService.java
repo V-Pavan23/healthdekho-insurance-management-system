@@ -8,11 +8,8 @@ import com.healthdekho.dto.RecommendationDto;
 import com.healthdekho.entity.Customer;
 import com.healthdekho.entity.Product;
 import com.healthdekho.entity.RecommendationItem;
-import com.healthdekho.entity.RecommendationRequest;
 
 import com.healthdekho.repository.Items;
-import com.healthdekho.repository.Requests;
-
 import com.healthdekho.service.PolicyService;
 
 import java.time.LocalDate;
@@ -35,9 +32,9 @@ import org.springframework.web.server.ResponseStatusException;
  * AI integration layer responsible for generating personalized
  * insurance recommendations using Spring AI and AWS Bedrock.
  *
- * Validates customer eligibility, constructs recommendation prompts,
- * processes structured AI responses and persists validated
- * recommendations for future policy registration.
+ * Validates customer eligibility, constructs recommendation
+ * prompts, processes structured AI responses and persists
+ * recommendations in the policy_recommendations table.
  */
 @Service
 public class AiService {
@@ -50,7 +47,6 @@ public class AiService {
 
     private final ChatClient chatClient;
     private final PolicyService policyService;
-    private final Requests requests;
     private final Items items;
     private final String model;
 
@@ -60,21 +56,19 @@ public class AiService {
     public AiService(
             ChatClient.Builder builder,
             PolicyService policyService,
-            Requests requests,
             Items items,
             @Value("${spring.ai.bedrock.converse.chat.options.model}")
             String model) {
 
         this.chatClient = builder.build();
         this.policyService = policyService;
-        this.requests = requests;
         this.items = items;
         this.model = model;
     }
 
     /**
      * Generates personalized insurance recommendations
-     * using eligible insurance products and customer preferences.
+     * using eligible products and customer preferences.
      */
     @Transactional
     public List<RecommendationDto> recommend(
@@ -84,10 +78,42 @@ public class AiService {
         // Retrieve authenticated customer details.
         Customer customer = policyService.customer(email);
 
+        // Validate insurance goals against the RDS column limit.
+        String insuranceGoals = input.insuranceGoals();
+
+        if (insuranceGoals != null
+                && insuranceGoals.length() > 500) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Insurance goals cannot exceed 500 characters"
+            );
+        }
+
+        // Validate the configured AI model identifier.
+        if (model == null
+                || model.isBlank()
+                || model.length() > 100) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Invalid AI model configuration"
+            );
+        }
+
         // Calculate customer age.
         LocalDate dateOfBirth = input.dateOfBirth() == null
                 ? customer.getDateOfBirth()
                 : input.dateOfBirth();
+
+        if (dateOfBirth == null
+                || dateOfBirth.isAfter(LocalDate.now())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid date of birth"
+            );
+        }
 
         int age = Period.between(
                 dateOfBirth,
@@ -117,7 +143,7 @@ public class AiService {
                 eligibleProducts.size()
         );
 
-        // Prepare the recommendation prompt.
+        // Prepare the AI recommendation prompt.
         String prompt =
                 "Recommend only catalog product codes. "
                 + "Return recommendations with productCode, "
@@ -133,7 +159,7 @@ public class AiService {
 
         AiOutput output;
 
-        // Invoke Amazon Nova Lite through Spring AI and AWS Bedrock.
+        // Invoke the configured AWS Bedrock model.
         try {
 
             logger.info(
@@ -152,35 +178,17 @@ public class AiService {
 
         } catch (Exception exception) {
 
-            // Record the underlying exception for debugging.
             logger.error(
                     "AI recommendation failed for model: {}",
                     model,
                     exception
             );
 
-            // Return a safe error message to the customer.
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "AI unavailable; check model configuration"
             );
         }
-
-        // Store recommendation request and AI metadata.
-        RecommendationRequest request =
-                new RecommendationRequest();
-
-        request.setCustomer(customer);
-        request.setCalculatedAge(age);
-        request.setInsuranceGoals(input.insuranceGoals());
-        request.setPreferredTerm(input.preferredTerm());
-        request.setPreferredPolicyType(input.preferredPolicyType());
-        request.setModelName(model);
-        request.setModelVersion("configured");
-        request.setPromptVersion("rec-v1");
-        request.setPrompt(prompt);
-
-        requests.save(request);
 
         List<RecommendationDto> recommendations =
                 new ArrayList<>();
@@ -189,13 +197,16 @@ public class AiService {
                 new HashSet<>();
 
         // Validate AI-generated recommendations.
-        if (output != null && output.recommendations() != null) {
+        if (output != null
+                && output.recommendations() != null) {
 
             for (AiChoice choice : output.recommendations()) {
 
                 if (choice == null
                         || choice.productCode() == null
+                        || choice.productCode().isBlank()
                         || choice.recommendationReason() == null
+                        || choice.recommendationReason().isBlank()
                         || choice.suitability() == null
                         || !VALID_SUITABILITY.contains(
                                 choice.suitability())
@@ -205,7 +216,7 @@ public class AiService {
                     continue;
                 }
 
-                // Accept only products from the eligible database catalog.
+                // Accept only products from the eligible catalog.
                 eligibleProducts.stream()
                         .filter(product ->
                                 product.getProductCode().equals(
@@ -216,12 +227,10 @@ public class AiService {
                             RecommendationItem item =
                                     new RecommendationItem();
 
-                            item.setRequest(request);
+                            item.setCustomer(customer);
                             item.setProduct(product);
-
-                            item.setRankOrder(
-                                    recommendations.size() + 1
-                            );
+                            item.setInsuranceGoals(insuranceGoals);
+                            item.setCalculatedAge(age);
 
                             item.setRecommendationReason(
                                     choice.recommendationReason()
@@ -231,8 +240,12 @@ public class AiService {
                                     choice.suitability()
                             );
 
+                            item.setModelName(model);
+
+                            // Persist directly to policy_recommendations.
                             items.save(item);
 
+                            // Preserve the existing frontend response.
                             recommendations.add(
                                     new RecommendationDto(
                                             item.getId(),

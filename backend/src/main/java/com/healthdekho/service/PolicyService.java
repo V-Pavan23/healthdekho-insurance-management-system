@@ -265,8 +265,7 @@ public class PolicyService {
                         policy.getId()
                 );
 
-        policyInstallments.forEach(installment ->
-                installment.setPaymentStatus(status(installment)));
+        
 
         BigDecimal totalPaid = policyInstallments.stream()
                 .map(Installment::getPaidAmount)
@@ -303,7 +302,7 @@ public class PolicyService {
                 policy.getCustomer().getDateOfBirth(),
                 policy.getProduct().getPolicyName(),
                 policy.getProduct().getPolicyType(),
-                policy.getProduct().getTermMonths(),
+                policy.getTermMonths(),
                 policy.getStartDate(),
                 policy.getMaturityDate(),
                 policy.getPremiumFrequency(),
@@ -384,8 +383,7 @@ public class PolicyService {
 
         policy.setMaturityDate(
                 policy.getStartDate()
-                        .plusMonths(product.getTermMonths())
-                        .minusDays(1)
+                .plusYears(product.getPolicyTermYears())
         );
 
         policy.setPremiumFrequency(product.getPremiumFrequency());
@@ -410,21 +408,18 @@ public class PolicyService {
         );
 
         // Update the selected AI recommendation, if applicable.
-        if (registration.recommendationItemId() != null) {
+       if (registration.recommendationItemId() != null) {
 
-            RecommendationItem recommendation =
-                    items.findByIdAndRequestCustomerId(
-                                    registration.recommendationItemId(),
-                                    customer.getId()
-                            )
-                            .filter(item ->
-                                    item.getProduct().getId()
-                                            .equals(product.getId()))
-                            .orElseThrow(() ->
-                                    bad("Invalid recommendation"));
-
-            recommendation.setSelectedForRegistration(true);
-        }
+    items.findByIdAndCustomerId(
+                    registration.recommendationItemId(),
+                    customer.getId()
+            )
+            .filter(item ->
+                    item.getProduct().getId()
+                            .equals(product.getId()))
+            .orElseThrow(() ->
+                    bad("Invalid recommendation"));
+}
 
         return policy;
     }
@@ -543,98 +538,179 @@ public class PolicyService {
      * Processes full or partial payments for one or more
      * premium installments.
      */
-    public Detail pay(Policy policy, PaymentRequest request) {
+public Detail pay(Policy policy, PaymentRequest request) {
 
-        Set<String> supportedPaymentMethods =
-                Set.of("UPI", "CARD", "NET_BANKING");
+    Set<String> supportedPaymentMethods =
+            Set.of("UPI", "CARD", "NET_BANKING");
 
-        if (!supportedPaymentMethods.contains(
-                request.paymentMethod())) {
+    if (!supportedPaymentMethods.contains(
+            request.paymentMethod())) {
 
-            throw bad("Invalid payment method");
-        }
-
-        Set<Long> processedInstallments = new HashSet<>();
-
-        // Process installments in a consistent order.
-        List<PaymentLine> paymentLines = request.lines()
-                .stream()
-                .sorted(Comparator.comparing(
-                        PaymentLine::installmentId))
-                .toList();
-
-        for (PaymentLine paymentLine : paymentLines) {
-
-            Long installmentId = paymentLine.installmentId();
-
-            // Prevent duplicate installments in one request.
-            if (!processedInstallments.add(installmentId)) {
-
-                throw bad("Duplicate installment");
-            }
-
-            // Lock the installment to prevent concurrent updates.
-            Installment installment =
-                    installments.locked(installmentId)
-                            .filter(item ->
-                                    item.getPolicy().getId()
-                                            .equals(policy.getId()))
-                            .orElseThrow(() ->
-                                    bad("Invalid installment"));
-
-            String transactionReference =
-                    "TXN-" + request.requestId()
-                            + "-" + installmentId;
-
-            // Prevent duplicate payment transactions.
-            if (payments.existsByTransactionReference(
-                    transactionReference)) {
-
-                throw bad("Payment request already processed");
-            }
-
-            BigDecimal paymentAmount = paymentLine.amount();
-
-            // Prevent invalid payments and overpayments.
-            if (paymentAmount.signum() <= 0
-                    || paymentAmount.compareTo(
-                            outstanding(installment)) > 0) {
-
-                throw bad(
-                        "Payment exceeds outstanding or is invalid"
-                );
-            }
-
-            BigDecimal previousPenalty = installment.getPenalty();
-
-            installment.setPenalty(penalty(installment));
-
-            installment.setPaidAmount(
-                    installment.getPaidAmount().add(paymentAmount)
-            );
-
-            installment.setPaymentStatus(status(installment));
-
-            // Create the payment transaction record.
-            Payment payment = new Payment();
-
-            payment.setInstallment(installment);
-            payment.setAmountPaid(paymentAmount);
-
-            payment.setPenaltyAmount(
-                    installment.getPenalty()
-                            .subtract(previousPenalty)
-            );
-
-            payment.setPaymentDate(LocalDate.now());
-            payment.setTransactionReference(transactionReference);
-            payment.setPaymentMethod(request.paymentMethod());
-
-            payments.save(payment);
-        }
-
-        return detail(policy);
+        throw bad("Invalid payment method");
     }
+
+    Set<Long> processedInstallments = new HashSet<>();
+
+    // Process installments in a consistent order.
+    List<PaymentLine> paymentLines = request.lines()
+            .stream()
+            .sorted(Comparator.comparing(
+                    PaymentLine::installmentId))
+            .toList();
+
+    for (PaymentLine paymentLine : paymentLines) {
+
+        Long installmentId = paymentLine.installmentId();
+
+        // Prevent duplicate installments in one request.
+        if (!processedInstallments.add(installmentId)) {
+
+            throw bad("Duplicate installment");
+        }
+
+        // Lock the installment for safe payment processing.
+        Installment installment =
+                installments.locked(installmentId)
+                        .filter(item ->
+                                item.getPolicy().getId()
+                                        .equals(policy.getId()))
+                        .orElseThrow(() ->
+                                bad("Invalid installment"));
+
+        String transactionReference =
+                "TXN-" + request.requestId()
+                        + "-" + installmentId;
+
+        // Prevent duplicate payment transactions.
+        if (payments.existsByTransactionReference(
+                transactionReference)) {
+
+            throw bad("Payment request already processed");
+        }
+
+        BigDecimal paymentAmount = paymentLine.amount();
+
+        BigDecimal applicablePenalty = penalty(installment);
+
+        BigDecimal outstandingAmount =
+                installment.getScheduledAmount()
+                        .add(applicablePenalty)
+                        .subtract(installment.getPaidAmount());
+
+        // Validate the requested payment amount.
+        if (paymentAmount.signum() <= 0
+                || paymentAmount.compareTo(
+                        outstandingAmount) > 0) {
+
+            throw bad(
+                    "Payment exceeds outstanding or is invalid"
+            );
+        }
+
+        // Retrieve previously recorded payments.
+        List<Payment> previousPayments =
+                payments.findByInstallmentPolicyIdOrderByCreatedAtDesc(
+                                policy.getId()
+                        )
+                        .stream()
+                        .filter(payment ->
+                                installmentId.equals(
+                                        payment.getInstallment().getId()))
+                        .toList();
+
+        BigDecimal previouslyPaidPremium =
+                previousPayments.stream()
+                        .map(Payment::getPremiumPaid)
+                        .reduce(
+                                BigDecimal.ZERO,
+                                BigDecimal::add
+                        );
+
+        BigDecimal previouslyPaidPenalty =
+                previousPayments.stream()
+                        .map(Payment::getPenaltyPaid)
+                        .reduce(
+                                BigDecimal.ZERO,
+                                BigDecimal::add
+                        );
+
+        BigDecimal remainingPremium =
+                installment.getScheduledAmount()
+                        .subtract(previouslyPaidPremium)
+                        .max(BigDecimal.ZERO);
+
+        BigDecimal remainingPenalty =
+                applicablePenalty
+                        .subtract(previouslyPaidPenalty)
+                        .max(BigDecimal.ZERO);
+
+        // Allocate payment towards outstanding penalty first,
+        // while preserving a positive premium component.
+        BigDecimal minimumPremium =
+                new BigDecimal("0.01");
+
+        BigDecimal penaltyPaid =
+                remainingPenalty.min(
+                        paymentAmount
+                                .subtract(minimumPremium)
+                                .max(BigDecimal.ZERO)
+                );
+
+        BigDecimal premiumPaid =
+                paymentAmount.subtract(penaltyPaid);
+
+        // The shared database requires premium_paid > 0.
+        if (premiumPaid.signum() <= 0
+                || premiumPaid.compareTo(remainingPremium) > 0
+                || penaltyPaid.compareTo(remainingPenalty) > 0) {
+
+            throw bad(
+                    "Payment cannot be allocated to "
+                            + "premium and penalty"
+            );
+        }
+
+        // Prevent a partial payment from leaving
+        // an outstanding penalty without any premium balance.
+        BigDecimal premiumBalanceAfterPayment =
+                remainingPremium.subtract(premiumPaid);
+
+        BigDecimal penaltyBalanceAfterPayment =
+                remainingPenalty.subtract(penaltyPaid);
+
+        if (premiumBalanceAfterPayment.signum() == 0
+                && penaltyBalanceAfterPayment.signum() > 0) {
+
+            throw bad(
+                    "Payment must include the remaining penalty"
+            );
+        }
+
+        // Update the installment payment information.
+        installment.setPenalty(applicablePenalty);
+
+        installment.setPaidAmount(
+                installment.getPaidAmount()
+                        .add(paymentAmount)
+        );
+
+        installment.setPaymentStatus(status(installment));
+
+        // Store actual premium and penalty payment components.
+        Payment payment = new Payment();
+
+        payment.setInstallment(installment);
+        payment.setPremiumPaid(premiumPaid);
+        payment.setPenaltyPaid(penaltyPaid);
+        payment.setPaymentDate(LocalDate.now());
+        payment.setTransactionReference(transactionReference);
+        payment.setPaymentMethod(request.paymentMethod());
+
+        payments.save(payment);
+    }
+
+    return detail(policy);
+}
 
     // =========================================================
     // POLICY SEARCH

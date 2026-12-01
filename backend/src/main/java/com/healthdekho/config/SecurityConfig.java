@@ -2,6 +2,7 @@ package com.healthdekho.config;
 
 import com.healthdekho.repository.Customers;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -15,21 +16,21 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Spring Security configuration responsible for customer
- * authentication, password hashing and API protection.
- *
- * Supports both standalone backend development and combined
- * React and Spring Boot executable JAR deployment.
- *
- * Uses database-backed authentication with BCrypt password
- * hashing and stateless HTTP Basic authentication.
+ * Configures customer authentication, password encoding
+ * and REST API authorization.
  */
 @Configuration
 public class SecurityConfig {
 
     /**
-     * Provides BCrypt password hashing for securely storing
-     * and verifying customer passwords.
+     * Common assessment password supplied through
+     * the environment configuration.
+     */
+    @Value("${INSURANCE_ADMIN_PASSWORD:}")
+    private String adminPassword;
+
+    /**
+     * Provides BCrypt password encoding.
      */
     @Bean
     public PasswordEncoder encoder() {
@@ -38,35 +39,50 @@ public class SecurityConfig {
     }
 
     /**
-     * Loads registered and active customers from the database
-     * for Spring Security authentication.
+     * Authenticates existing customers using their registered
+     * email address and the configured assessment password.
+     *
+     * No new customer records or database columns are created.
      */
     @Bean
-    public UserDetailsService users(Customers customers) {
+    public UserDetailsService users(
+            Customers customers,
+            PasswordEncoder passwordEncoder) {
 
-        return email -> customers.findByEmail(email)
+        // Disable authentication when no password is configured.
+        if (adminPassword == null || adminPassword.isBlank()) {
 
-                // Allow authentication only for active customers.
-                .filter(customer ->
-                        "ACTIVE".equals(customer.getStatus()))
+            return email -> {
+                throw new UsernameNotFoundException(
+                        "Invalid credentials"
+                );
+            };
+        }
 
-                // Convert the customer entity into Spring Security user details.
-                .map(customer -> User
-                        .withUsername(customer.getEmail())
-                        .password(customer.getPasswordHash())
-                        .roles("CUSTOMER")
-                        .build())
+        // Encode the configured password once during startup.
+        String encodedPassword =
+                passwordEncoder.encode(adminPassword);
 
-                // Reject invalid or inactive customer accounts.
-                .orElseThrow(() ->
-                        new UsernameNotFoundException(
-                                "Invalid credentials"
-                        ));
+        return email -> {
+
+            // Verify that the customer exists in the database.
+            customers.findByEmail(email)
+                    .orElseThrow(() ->
+                            new UsernameNotFoundException(
+                                    "Invalid credentials"
+                            ));
+
+            // Grant customer access using the configured password.
+            return User.withUsername(email)
+                    .password(encodedPassword)
+                    .roles("CUSTOMER")
+                    .build();
+        };
     }
 
     /**
-     * Configures stateless customer authentication,
-     * public frontend resources and protected REST APIs.
+     * Configures stateless authentication, public React
+     * resources and protected REST API endpoints.
      */
     @Bean
     public SecurityFilterChain security(HttpSecurity http)
@@ -74,26 +90,23 @@ public class SecurityConfig {
 
         return http
 
-                // Preserve the existing stateless API CSRF configuration.
                 .csrf(csrf -> csrf.disable())
 
-                // Prevent server-side HTTP session creation.
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
                         ))
 
-                // Configure frontend and backend authorization.
                 .authorizeHttpRequests(auth -> auth
 
-                        // Protect all application REST API endpoints.
+                        // Protect all application REST APIs.
                         .requestMatchers(
                                 "/api",
                                 "/api/**"
                         )
                         .hasRole("CUSTOMER")
 
-                        // Allow public access to React application resources.
+                        // Allow public React resources.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/",
@@ -103,8 +116,7 @@ public class SecurityConfig {
                         )
                         .permitAll()
 
-                        // Allow React Router application entry points.
-                        // Customer data remains protected by the REST APIs.
+                        // Allow React Router entry points.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/login",
@@ -116,12 +128,11 @@ public class SecurityConfig {
                         )
                         .permitAll()
 
-                        // Deny access to unspecified backend endpoints.
+                        // Deny unspecified endpoints.
                         .anyRequest()
                         .denyAll()
                 )
 
-                // Preserve existing HTTP Basic authentication.
                 .httpBasic(basic -> {
                 })
 

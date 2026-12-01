@@ -1,244 +1,148 @@
-# HealthDekho — Database Schema Documentation
+# HealthDekho Database Schema
 
-## 1. Database Overview
+[The PostgreSQL schema](schema%201.sql) defines seven tables. Each uses a `BIGINT GENERATED ALWAYS AS IDENTITY` primary key. The backend uses Spring Data JPA and Hibernate for the customer, product, policy, installment, payment and recommendation workflows. The schema and dataset also include claim records. Claim management is outside the application's FR-1 through FR-5 scope.
 
-The HealthDekho Insurance Management System uses PostgreSQL as its relational database.
+## Setup
 
-The database design follows Section 5.2 of the FDE Capstone Project assessment and contains seven primary tables.
+The local profile connects to `healthdekho_rds_test` on `localhost:5432`. Apply [schema 1.sql](schema%201.sql), then import the instructor-provided [data 1.sql](data%201.sql). The dataset includes five customers, four products, three registered policies, and related installment, payment, recommendation and claim records. Hibernate validates the schema at startup. For commands and connection settings, see [Database Setup](README.md#7-database-setup).
 
-All seven tables use BIGINT identity primary keys.
+Customer sign-in uses the email in `customers`. The local assessment profile defaults to the shared password `admin`, and `INSURANCE_ADMIN_PASSWORD` can override it.
 
-Spring Data JPA and Hibernate manage entity persistence and database relationships.
+## Tables
 
-## 2. Database Configuration
+### `customers`
 
-| Property | Value |
-|---|---|
-| Database Management System | PostgreSQL |
-| Database Name | healthdekho |
-| Host | localhost |
-| Port | 5432 |
-| ORM Framework | Hibernate |
-| Data Access | Spring Data JPA |
-| Schema Management | Hibernate DDL Update |
+Customer profiles. Email is unique and the date of birth must be on or before the current date.
 
-## 3. Database Tables
-
-### 3.1 customer
-
-Stores registered customer information and authentication details.
-
-| Column | Purpose |
-|---|---|
-| customer_id | Primary key |
-| email | Customer email and login identifier |
-| password_hash | BCrypt-encoded password |
-| full_name | Customer full name |
-| date_of_birth | Customer date of birth |
-| phone | Customer contact number |
-| status | Customer account status |
-| created_at | Record creation timestamp |
-| updated_at | Record update timestamp |
-
-### 3.2 insurance_product
-
-Stores the available insurance product catalog.
-
-| Column | Purpose |
-|---|---|
-| product_id | Primary key |
-| product_code | Unique insurance product code |
-| policy_name | Insurance policy name |
-| policy_type | Insurance category |
-| term_months | Policy duration in months |
-| premium_frequency | Premium payment frequency |
-| premium_amount | Scheduled premium amount |
-| sum_insured | Insurance coverage amount |
-| min_entry_age | Minimum eligible entry age |
-| max_entry_age | Maximum eligible entry age |
-| active | Product availability indicator |
-
-### 3.3 customer_policy
-
-Stores insurance policies registered by customers.
-
-| Column | Purpose |
-|---|---|
-| policy_id | Primary key |
-| policy_number | Unique policy identifier |
-| customer_id | Foreign key referencing customer |
-| product_id | Foreign key referencing insurance_product |
-| start_date | Policy commencement date |
-| maturity_date | Policy maturity date |
-| premium_frequency | Registered premium frequency |
-| premium_amount | Registered premium amount |
-| sum_insured | Registered insurance coverage |
-| total_premium_payable | Total scheduled premium amount |
-| status | Policy status |
-| created_at | Policy registration timestamp |
-
-### 3.4 premium_installment
-
-Stores the scheduled premium installments associated with registered policies.
-
-| Column | Purpose |
-|---|---|
-| installment_id | Primary key |
-| policy_id | Foreign key referencing customer_policy |
-| installment_number | Sequential installment number |
-| due_date | Scheduled payment due date |
-| grace_period_end_date | End of the payment grace period |
-| scheduled_amount | Scheduled installment amount |
-| paid_amount | Amount paid against the installment |
-| payment_status | Current installment payment status |
-| penalty | Additional implementation field for penalty accounting |
-
-### 3.5 premium_payment
-
-Stores recorded premium payment transactions.
-
-| Column | Purpose |
-|---|---|
-| payment_id | Primary key |
-| installment_id | Foreign key referencing premium_installment |
-| transaction_reference | Unique transaction reference |
-| payment_date | Recorded payment date |
-| amount_paid | Recorded payment amount |
-| penalty_amount | Recorded penalty amount |
-| payment_method | Selected payment method |
-| created_at | Transaction creation timestamp |
-
-### 3.6 ai_recommendation_request
-
-Stores customer AI recommendation requests and model metadata.
-
-| Column | Purpose |
-|---|---|
-| recommendation_request_id | Primary key |
-| customer_id | Foreign key referencing customer |
-| insurance_goals | Customer insurance goals and preferences |
-| preferred_term | Preferred policy term in months |
-| preferred_policy_type | Preferred insurance category |
-| calculated_age | Calculated customer age |
-| model_name | Configured AI model identifier |
-| model_version | Model version metadata |
-| prompt_version | Recommendation prompt version |
-| requested_at | Recommendation request timestamp |
-| prompt | Additional implementation field for prompt auditability |
-
-### 3.7 ai_recommendation_item
-
-Stores individual insurance product recommendations generated for a request.
-
-| Column | Purpose |
-|---|---|
-| recommendation_item_id | Primary key |
-| recommendation_request_id | Foreign key referencing ai_recommendation_request |
-| product_id | Foreign key referencing insurance_product |
-| rank_order | Recommendation ranking |
-| recommendation_reason | AI-generated recommendation explanation |
-| suitability | Recommendation suitability classification |
-| selected_for_registration | Indicates whether the recommendation was used for registration |
-
-## 4. Foreign Key Relationships
-
-| Child Table | Foreign Key | Parent Table |
+| Column | Type | Definition |
 |---|---|---|
-| customer_policy | customer_id | customer |
-| customer_policy | product_id | insurance_product |
-| premium_installment | policy_id | customer_policy |
-| premium_payment | installment_id | premium_installment |
-| ai_recommendation_request | customer_id | customer |
-| ai_recommendation_item | recommendation_request_id | ai_recommendation_request |
-| ai_recommendation_item | product_id | insurance_product |
+| `customer_id` | `BIGINT` | GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
+| `customer_name` | `VARCHAR(100)` | NOT NULL |
+| `date_of_birth` | `DATE` | NOT NULL |
+| `email` | `VARCHAR(150)` | UNIQUE NOT NULL |
+| `phone_number` | `VARCHAR(15)` | NOT NULL |
+| `address` | `VARCHAR(250)` |  |
+| `created_at` | `TIMESTAMP` | DEFAULT CURRENT_TIMESTAMP |
 
-Each relationship is many-to-one from the child table to its parent table.
+### `insurance_products`
 
-There are no direct foreign key relationships between premium installments and AI recommendation tables.
+Product catalog. Product codes are unique. Policy terms, coverage amounts and premiums must be positive. The frequency is monthly, quarterly, half-yearly or yearly. Entry ages must be nonnegative and ordered.
 
-## 5. Entity Relationship Diagram
+| Column | Type | Definition |
+|---|---|---|
+| `product_id` | `BIGINT` | GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
+| `product_code` | `VARCHAR(30)` | UNIQUE NOT NULL |
+| `policy_name` | `VARCHAR(150)` | NOT NULL |
+| `policy_type` | `VARCHAR(50)` | NOT NULL |
+| `policy_term_years` | `INTEGER` | NOT NULL |
+| `sum_insured` | `NUMERIC(15,2)` | NOT NULL |
+| `premium_frequency` | `VARCHAR(20)` | NOT NULL |
+| `premium_amount` | `NUMERIC(15,2)` | NOT NULL |
+| `min_entry_age` | `INTEGER` | DEFAULT 18 |
+| `max_entry_age` | `INTEGER` | DEFAULT 65 |
+| `active` | `BOOLEAN` | DEFAULT TRUE |
+
+### `customer_policies`
+
+Registered policies with the term and pricing at registration. Both the policy number and the customer/product pair are unique. Maturity must follow the start date. The policy status values are `ACTIVE`, `LAPSED` and `MATURED`.
+
+| Column | Type | Definition |
+|---|---|---|
+| `policy_id` | `BIGINT` | GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
+| `policy_number` | `VARCHAR(40)` | UNIQUE NOT NULL |
+| `customer_id` | `BIGINT` | NOT NULL, references `customers.customer_id` |
+| `product_id` | `BIGINT` | NOT NULL, references `insurance_products.product_id` |
+| `policy_start_date` | `DATE` | NOT NULL |
+| `policy_maturity_date` | `DATE` | NOT NULL |
+| `policy_term_years` | `INTEGER` | NOT NULL |
+| `premium_frequency` | `VARCHAR(20)` | NOT NULL |
+| `premium_amount` | `NUMERIC(15,2)` | NOT NULL |
+| `sum_insured` | `NUMERIC(15,2)` | NOT NULL |
+| `total_premium_payable` | `NUMERIC(15,2)` | NOT NULL |
+| `policy_status` | `VARCHAR(20)` | DEFAULT 'ACTIVE' |
+| `created_at` | `TIMESTAMP` | DEFAULT CURRENT_TIMESTAMP |
+
+### `premium_installments`
+
+Scheduled premiums and payment progress. The installment number is positive and unique within each policy. The grace period ends on or after the due date. Scheduled premiums must be positive. Penalties and payments to date must be nonnegative. Status values are `PENDING`, `PARTIALLY_PAID`, `PAID` and `OVERDUE`.
+
+| Column | Type | Definition |
+|---|---|---|
+| `installment_id` | `BIGINT` | GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
+| `policy_id` | `BIGINT` | NOT NULL, references `customer_policies.policy_id` |
+| `installment_number` | `INTEGER` | NOT NULL |
+| `due_date` | `DATE` | NOT NULL |
+| `grace_period_end_date` | `DATE` | NOT NULL |
+| `premium_amount` | `NUMERIC(15,2)` | NOT NULL |
+| `penalty_amount` | `NUMERIC(15,2)` | DEFAULT 0 |
+| `amount_paid` | `NUMERIC(15,2)` | DEFAULT 0 |
+| `payment_status` | `VARCHAR(20)` | DEFAULT 'PENDING' |
+
+### `premium_payments`
+
+Payments record premium and penalty amounts separately. The premium portion must be positive and the penalty portion must be nonnegative. Transaction references are unique when supplied.
+
+| Column | Type | Definition |
+|---|---|---|
+| `payment_id` | `BIGINT` | GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
+| `installment_id` | `BIGINT` | NOT NULL, references `premium_installments.installment_id` |
+| `receipt_number` | `VARCHAR(50)` | NOT NULL |
+| `payment_date` | `DATE` | NOT NULL |
+| `premium_paid` | `NUMERIC(15,2)` | NOT NULL |
+| `penalty_paid` | `NUMERIC(15,2)` | DEFAULT 0 |
+| `payment_method` | `VARCHAR(30)` |  |
+| `transaction_reference` | `VARCHAR(100)` | UNIQUE |
+| `created_at` | `TIMESTAMP` | DEFAULT CURRENT_TIMESTAMP |
+
+### `policy_recommendations`
+
+Each recommendation links one customer to one product and records the reason, suitability and model identifier. Customer age must be nonnegative.
+
+| Column | Type | Definition |
+|---|---|---|
+| `recommendation_id` | `BIGINT` | GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
+| `customer_id` | `BIGINT` | NOT NULL, references `customers.customer_id` |
+| `product_id` | `BIGINT` | NOT NULL, references `insurance_products.product_id` |
+| `customer_goal` | `VARCHAR(500)` |  |
+| `customer_age` | `INTEGER` | NOT NULL |
+| `recommendation_reason` | `TEXT` | NOT NULL |
+| `suitability_description` | `TEXT` |  |
+| `ai_model` | `VARCHAR(100)` |  |
+| `created_at` | `TIMESTAMP` | DEFAULT CURRENT_TIMESTAMP |
+
+### `insurance_claims`
+
+Claim records linked to a policy and customer. Claim numbers are unique and claim amounts must be positive. The schema constrains document, premium compliance and claim status values.
+
+| Column | Type | Definition |
+|---|---|---|
+| `claim_id` | `BIGINT` | GENERATED ALWAYS AS IDENTITY PRIMARY KEY |
+| `claim_number` | `VARCHAR(50)` | UNIQUE NOT NULL |
+| `policy_id` | `BIGINT` | NOT NULL, references `customer_policies.policy_id` |
+| `customer_id` | `BIGINT` | NOT NULL, references `customers.customer_id` |
+| `claim_date` | `DATE` | NOT NULL |
+| `claim_amount` | `NUMERIC(15,2)` | NOT NULL |
+| `claim_description` | `TEXT` | NOT NULL |
+| `documents_attached` | `BOOLEAN` | DEFAULT FALSE |
+| `document_status` | `VARCHAR(30)` | DEFAULT 'PENDING' |
+| `premium_compliance_status` | `VARCHAR(30)` | DEFAULT 'PENDING' |
+| `ai_assessment_summary` | `TEXT` |  |
+| `claim_status` | `VARCHAR(30)` | DEFAULT 'SUBMITTED' |
+| `decision_reason` | `TEXT` |  |
+| `approver_id` | `VARCHAR(100)` |  |
+| `decision_timestamp` | `TIMESTAMP` |  |
+| `created_at` | `TIMESTAMP` | DEFAULT CURRENT_TIMESTAMP |
+
+## Relationships
 
 ```mermaid
 erDiagram
-    CUSTOMER ||--o{ CUSTOMER_POLICY : owns
-    INSURANCE_PRODUCT ||--o{ CUSTOMER_POLICY : registered_as
-    CUSTOMER_POLICY ||--o{ PREMIUM_INSTALLMENT : schedules
-    PREMIUM_INSTALLMENT ||--o{ PREMIUM_PAYMENT : receives
-    CUSTOMER ||--o{ AI_RECOMMENDATION_REQUEST : requests
-    AI_RECOMMENDATION_REQUEST ||--o{ AI_RECOMMENDATION_ITEM : contains
-    INSURANCE_PRODUCT ||--o{ AI_RECOMMENDATION_ITEM : references
+    customers ||--o{ customer_policies : customer_id
+    insurance_products ||--o{ customer_policies : product_id
+    customer_policies ||--o{ premium_installments : policy_id
+    premium_installments ||--o{ premium_payments : installment_id
+    customers ||--o{ policy_recommendations : customer_id
+    insurance_products ||--o{ policy_recommendations : product_id
+    customer_policies ||--o{ insurance_claims : policy_id
+    customers ||--o{ insurance_claims : customer_id
 ```
-
-## 6. Data Integrity and Business Rules
-
-- Primary keys uniquely identify database records.
-- Foreign keys maintain relationships between associated entities.
-- Customer email addresses identify registered customer accounts.
-- Policy identifiers uniquely identify registered insurance policies.
-- Duplicate customer and insurance product registrations are prevented.
-- Transaction references support duplicate payment prevention.
-- Monetary values are handled using Java BigDecimal.
-- Installment schedules are generated during policy registration.
-- Payment records are associated with individual installments.
-- AI recommendation items reference existing insurance products.
-- Recommendation selection is recorded when registration is completed through an AI recommendation.
-
-## 7. Additional Implementation Columns
-
-Two additional columns support the specified business requirements.
-
-| Table | Column | Purpose |
-|---|---|---|
-| premium_installment | penalty | Supports overdue penalty accounting and prevents repeated penalty assessment |
-| ai_recommendation_request | prompt | Supports AI recommendation auditability |
-
-These columns are implementation extensions to the assessment schema. They do not introduce additional functional modules.
-
-## 8. Database Initialization
-
-Hibernate creates or updates the database schema during application startup.
-
-The Seed.java component initializes sample data for local demonstration, including:
-
-- Three demo customer accounts.
-- Three insurance products.
-- Two sample registered insurance policies.
-- Associated premium installment schedules.
-- Sample premium payment transactions.
-
-Customer passwords are stored using BCrypt encoding.
-
-AI recommendation records are generated through the recommendation workflow.
-
-## 9. Database Runtime Verification
-
-The following database operations were verified during local development using PostgreSQL.
-
-| Verification | Result |
-|---|---|
-| Creation of all seven tables | Passed |
-| Customer data initialization | Passed |
-| Insurance product initialization | Passed |
-| Sample policy initialization | Passed |
-| Policy registration persistence | Passed |
-| Premium installment generation | Passed |
-| Partial payment persistence | Passed |
-| Multiple installment payment persistence | Passed |
-| Full payment status update | Passed |
-| Overdue penalty calculation | Passed |
-| Overdue penalty payment persistence | Passed |
-| AI recommendation request persistence | Passed |
-| AI recommendation item persistence | Passed |
-| Recommendation registration selection update | Passed |
-| Policy search retrieval | Passed |
-| Customer policy access isolation | Passed |
-
-These results reflect the local development scenarios executed during implementation and do not represent exhaustive database testing.
-
-## 10. Implementation Scope
-
-The database contains the seven primary tables required for FR-1 through FR-5.
-
-Entity mappings are implemented in Entities.java, with database access managed through Spring Data JPA repositories.
-
-Claim management tables and functionality are excluded from the current project scope.

@@ -5,25 +5,21 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
-import org.hibernate.annotations.Check;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 /**
  * Represents a registered HealthDekho customer.
- * Stores customer profile, authentication and account information.
+ *
+ * Maps directly to the customers table in the
+ * shared AWS RDS PostgreSQL database.
  */
 @Entity
-@Table(
-        name = "customer",
-        indexes = @Index(columnList = "status")
-)
-@Check(constraints = "date_of_birth <= CURRENT_DATE")
+@Table(name = "customers")
 public class Customer {
 
     @Id
@@ -31,43 +27,48 @@ public class Customer {
     @Column(name = "customer_id")
     private Long id;
 
-    @Column(unique = true, nullable = false)
-    private String email;
-
-    @Column(nullable = false)
-    private String passwordHash;
-
-    @Column(nullable = false)
+    @Column(
+            name = "customer_name",
+            length = 100,
+            nullable = false
+    )
     private String fullName;
 
-    @Column(nullable = false)
-    private String phone;
-
-    @Column(nullable = false)
-    private String status;
-
-    @Column(nullable = false)
+    @Column(
+            name = "date_of_birth",
+            nullable = false
+    )
     private LocalDate dateOfBirth;
 
-    @Column(nullable = false)
-    private Instant createdAt = Instant.now();
+    @Column(
+            name = "email",
+            length = 150,
+            unique = true,
+            nullable = false
+    )
+    private String email;
 
-    @Column(nullable = false)
-    private Instant updatedAt = Instant.now();
+    @Column(
+            name = "phone_number",
+            length = 15,
+            nullable = false
+    )
+    private String phone;
+
+    @Column(
+            name = "address",
+            length = 250
+    )
+    private String address;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt =
+            LocalDateTime.now(ZoneOffset.UTC);
 
     /**
      * Default constructor required by JPA.
      */
     public Customer() {
-    }
-
-    /**
-     * Automatically updates the modification timestamp
-     * before an existing customer record is updated.
-     */
-    @PreUpdate
-    private void touch() {
-        updatedAt = Instant.now();
     }
 
     // Getters and setters
@@ -80,44 +81,12 @@ public class Customer {
         this.id = id;
     }
 
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getPasswordHash() {
-        return passwordHash;
-    }
-
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
-    }
-
     public String getFullName() {
         return fullName;
     }
 
     public void setFullName(String fullName) {
         this.fullName = fullName;
-    }
-
-    public String getPhone() {
-        return phone;
-    }
-
-    public void setPhone(String phone) {
-        this.phone = phone;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
     }
 
     public LocalDate getDateOfBirth() {
@@ -128,19 +97,48 @@ public class Customer {
         this.dateOfBirth = dateOfBirth;
     }
 
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    /**
+     * Preserves the existing Instant-based application
+     * interface while storing a PostgreSQL timestamp.
+     */
     public Instant getCreatedAt() {
-        return createdAt;
+
+        return createdAt == null
+                ? null
+                : createdAt.toInstant(ZoneOffset.UTC);
     }
 
     public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
 
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
+        this.createdAt = createdAt == null
+                ? null
+                : LocalDateTime.ofInstant(
+                        createdAt,
+                        ZoneOffset.UTC
+                );
     }
 }

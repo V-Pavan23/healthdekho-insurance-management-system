@@ -10,8 +10,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-import org.hibernate.annotations.Check;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -19,21 +17,18 @@ import java.time.LocalDate;
  * Represents an individual premium installment
  * associated with a registered insurance policy.
  *
- * Stores scheduled premium amounts, due dates,
- * grace periods, payments, penalties and payment status.
+ * Maps to the premium_installments table in the
+ * shared AWS RDS PostgreSQL database.
  */
 @Entity
 @Table(
-        name = "premium_installment",
+        name = "premium_installments",
         uniqueConstraints = @UniqueConstraint(
-                columnNames = {"policy_id", "installment_number"}
+                columnNames = {
+                        "policy_id",
+                        "installment_number"
+                }
         )
-)
-@Check(
-        constraints = "paid_amount >= 0 "
-                + "AND paid_amount <= scheduled_amount + penalty "
-                + "AND penalty >= 0 "
-                + "AND scheduled_amount > 0"
 )
 public class Installment {
 
@@ -50,25 +45,57 @@ public class Installment {
     @JoinColumn(name = "policy_id", nullable = false)
     private Policy policy;
 
-    @Column(name = "installment_number", nullable = false)
+    @Column(
+            name = "installment_number",
+            nullable = false
+    )
     private int installmentNumber;
 
-    @Column(nullable = false)
+    @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
 
-    @Column(nullable = false)
+    @Column(
+            name = "grace_period_end_date",
+            nullable = false
+    )
     private LocalDate gracePeriodEndDate;
 
-    @Column(precision = 19, scale = 2, nullable = false)
+    /**
+     * Original scheduled premium amount.
+     */
+    @Column(
+            name = "premium_amount",
+            precision = 15,
+            scale = 2,
+            nullable = false
+    )
     private BigDecimal scheduledAmount;
 
-    @Column(precision = 19, scale = 2, nullable = false)
+    /**
+     * Total amount paid towards the installment,
+     * including applicable penalty payments.
+     */
+    @Column(
+            name = "amount_paid",
+            precision = 15,
+            scale = 2
+    )
     private BigDecimal paidAmount = BigDecimal.ZERO;
 
-    @Column(precision = 19, scale = 2, nullable = false)
+    /**
+     * Applicable overdue payment penalty.
+     */
+    @Column(
+            name = "penalty_amount",
+            precision = 15,
+            scale = 2
+    )
     private BigDecimal penalty = BigDecimal.ZERO;
 
-    @Column(nullable = false)
+    @Column(
+            name = "payment_status",
+            length = 20
+    )
     private String paymentStatus = "PENDING";
 
     /**
@@ -99,7 +126,9 @@ public class Installment {
         return installmentNumber;
     }
 
-    public void setInstallmentNumber(int installmentNumber) {
+    public void setInstallmentNumber(
+            int installmentNumber) {
+
         this.installmentNumber = installmentNumber;
     }
 
@@ -132,23 +161,38 @@ public class Installment {
     }
 
     public BigDecimal getPaidAmount() {
-        return paidAmount;
+
+        return paidAmount == null
+                ? BigDecimal.ZERO
+                : paidAmount;
     }
 
     public void setPaidAmount(BigDecimal paidAmount) {
-        this.paidAmount = paidAmount;
+
+        this.paidAmount = paidAmount == null
+                ? BigDecimal.ZERO
+                : paidAmount;
     }
 
     public BigDecimal getPenalty() {
-        return penalty;
+
+        return penalty == null
+                ? BigDecimal.ZERO
+                : penalty;
     }
 
     public void setPenalty(BigDecimal penalty) {
-        this.penalty = penalty;
+
+        this.penalty = penalty == null
+                ? BigDecimal.ZERO
+                : penalty;
     }
 
     public String getPaymentStatus() {
-        return paymentStatus;
+
+        return paymentStatus == null
+                ? "PENDING"
+                : paymentStatus;
     }
 
     public void setPaymentStatus(String paymentStatus) {
